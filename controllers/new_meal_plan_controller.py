@@ -1,8 +1,9 @@
 # controllers/meal_plan_controller.py
 import logging
+from datetime import date
 from fastapi import HTTPException, Header, status
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 import uuid
 
 from models.calorie_model import CalorieModel
@@ -30,7 +31,6 @@ from utils.enums import BodyGoal
 utils = HelperUtils()
 
 logger = logging.getLogger(__name__)
-logging.basicConfig(filename='logs/logs.log', level=logging.INFO)
 
 
 class MealPlanController:
@@ -106,6 +106,51 @@ class MealPlanController:
             MealPlanDayModel.meal_plan_id == meal_plan_id
         ).delete(synchronize_session=False)
 
+    @staticmethod
+    def _load_foods_for_plan(db: Session, day_plans: list) -> dict:
+        """Fetch every food referenced by a plan in one query, keyed by id.
+
+        The calorie row is eager-loaded because every caller reads it; leaving
+        it lazy would just move the N+1 one level down.
+        """
+        food_ids = {
+            food_item.food_id
+            for day_plan in day_plans
+            for meal in day_plan.meals
+            for food_item in meal.food_items
+        }
+
+        if not food_ids:
+            return {}
+
+        foods = (
+            db.query(FoodModel)
+            .options(joinedload(FoodModel.calories))
+            .filter(FoodModel.id.in_(food_ids))
+            .all()
+        )
+        return {food.id: food for food in foods}
+
+    @staticmethod
+    def _portion_macros(breakdown: dict, ratio: float) -> dict:
+        """Scale a stored breakdown to a portion.
+
+        Reads defensively: the breakdown is a free-form JSON column, so a food
+        missing a nutrient key would otherwise raise KeyError mid-response.
+        """
+        breakdown = breakdown or {}
+
+        def amount(nutrient: str) -> float:
+            entry = breakdown.get(nutrient) or {}
+            return round((entry.get("amount") or 0) * ratio, 2)
+
+        return {
+            "protein_g": amount("protein"),
+            "carbs_g": amount("carbohydrate"),
+            "fat_g": amount("fat"),
+            "fiber_g": amount("fiber"),
+        }
+
     def _hydrate_meal_plan(self, db: Session, meal_plan: MealPlanModel) -> dict:
         """
         Build the response payload from the normalized tables, hydrating
@@ -117,33 +162,33 @@ class MealPlanController:
         # Sort day plans chronologically (Sunday to Saturday)
         sorted_day_plans = self._sort_day_plans(meal_plan.day_plans)
 
+        # One query for every food in the plan, rather than one per food item
+        # inside the nested loop below (~84 round trips for a seven-day plan).
+        foods_by_id = self._load_foods_for_plan(db, sorted_day_plans)
+
         for day_plan in sorted_day_plans:
             meals_response = {"breakfast": [], "lunch": [], "supper": []}
             total_macros = {"protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0, "fiber_g": 0.0}
 
             for meal in day_plan.meals:
                 for food_item in meal.food_items:
-                    food = db.query(FoodModel).filter(
-                        FoodModel.id == food_item.food_id
-                    ).first()
+                    food = foods_by_id.get(food_item.food_id)
 
                     if not food:
                         logger.warning(f"Food {food_item.food_id} not found — skipping.")
                         continue
 
-                    # Calculate macros for this portion based on grams
-                    ratio = food_item.grams / food.reference_portion_grams
-                    breakdown = food.calories.breakdown
+                    if not food.calories:
+                        logger.warning(f"Food {food.id} has no calorie data — skipping.")
+                        continue
 
-                    portion_macros = {
-                        "protein_g": round(breakdown["protein"]["amount"] * ratio, 2),
-                        "carbs_g": round(breakdown["carbohydrate"]["amount"] * ratio, 2),
-                        "fat_g": round(breakdown["fat"]["amount"] * ratio, 2),
-                        "fiber_g": round(breakdown["fiber"]["amount"] * ratio, 2),
-                    }
+                    reference = food.reference_portion_grams or 100
+                    ratio = food_item.grams / reference
+
+                    portion_macros = self._portion_macros(food.calories.breakdown, ratio)
 
                     total_calories_for_portion = round(
-                        (food.calories.total / food.reference_portion_grams) * food_item.grams, 2
+                        (food.calories.total / reference) * food_item.grams, 2
                     )
 
                     # Accumulate daily macros
@@ -157,7 +202,7 @@ class MealPlanController:
                         "servings": food_item.servings,
                         "image_url": food.image_url,
                         "calories_per_100g": round(
-                            food.calories.total / food.reference_portion_grams * 100, 2
+                            food.calories.total / reference * 100, 2
                         ),
                         "total_calories": total_calories_for_portion,
                         "macros": portion_macros
@@ -473,6 +518,10 @@ class MealPlanController:
 
             calculated_tdee = None
             target_calories = None
+            # Protein targets scale with bodyweight, not with intake. When the
+            # user has no metrics the generator falls back to a percentage
+            # split rather than refusing to plan.
+            weight_kg = None
 
             if meal_plan_preferences.use_calculated_tdee:
                 user_metrics = db.query(UserMetricsModel).filter(
@@ -491,6 +540,7 @@ class MealPlanController:
                     )
 
                 calculated_tdee = user_metrics.calculated_tdee
+                weight_kg = user_metrics.weight_kg
                 target_calories = TDEECalculator.adjust_for_body_goal(
                     calculated_tdee,
                     meal_plan_preferences.body_goal
@@ -519,7 +569,11 @@ class MealPlanController:
                 )
 
             # Fetch and convert foods
-            food_list = db.query(FoodModel).all()
+            food_list = (
+                db.query(FoodModel)
+                .options(joinedload(FoodModel.calories))
+                .all()
+            )
 
             if not food_list:
                 raise HTTPException(
@@ -538,6 +592,7 @@ class MealPlanController:
                         breakdown=food.calories.breakdown
                     ),
                     reference_portion_grams=food.reference_portion_grams,
+                    role=food.role,
                     dietary_tags=food.dietary_tags,
                     allergens=food.allergens,
                     suitable_for_conditions=food.suitable_for_conditions,
@@ -550,38 +605,47 @@ class MealPlanController:
             logger.info(f"Loaded {len(food_read_list)} foods for user {user_id}")
 
             # Filter by dietary requirements
-            filtered_foods = await MealPlanHelpers.filter_by_dietary_requirements(
-                db,
+            outcome = MealPlanHelpers.filter_with_diagnostics(
                 meal_plan_preferences.dietary_restrictions or [],
                 meal_plan_preferences.allergies or [],
                 meal_plan_preferences.medical_conditions or [],
                 food_read_list
             )
 
-            if not filtered_foods:
+            # Generating a week from a handful of survivors is what reads as
+            # random. Name the requirement that emptied the pool instead.
+            if not outcome.is_viable:
+                logger.warning("Candidate pool not viable: %s", outcome.summary())
                 return JSONResponse(
                     status_code=status.HTTP_200_OK,
                     content=SuggestMealPlanResponse(
                         status="warning",
-                        message="No foods match your dietary requirements. Please adjust your preferences.",
+                        message=outcome.explain(),
                         payload=[]
                     ).dict()
                 )
 
+            filtered_foods = outcome.foods
             logger.info(f"After dietary filtering: {len(filtered_foods)} foods available")
 
-            # Generate the meal plan — returns list of day dicts with SelectedFood objects
-            meal_plan = await MealPlanHelpers.generate_user_meal_plan(
-                db,
-                filtered_foods,
-                target_calories,
-                meal_plan_preferences.body_goal
-            )
+            # Seeded on the user and the ISO week, so asking twice in the same
+            # week returns the same plan rather than reshuffling underneath them.
+            iso_year, iso_week, _ = date.today().isocalendar()
+
+            seed_parts = (user_id, iso_year, iso_week)
 
             # meal_plan is already in DayMealPlan-compatible shape:
             # [{ day, meal_plan: { breakfast, lunch, supper }, total_calories, total_macros }]
             # SelectedFood objects inside are Pydantic models — serializable directly.
             # The app can pass this payload straight to /meal_plans/add_new_plan. ✅
+            meal_plan = await MealPlanHelpers.generate_user_meal_plan(
+                db,
+                filtered_foods,
+                target_calories,
+                meal_plan_preferences.body_goal,
+                weight_kg=weight_kg,
+                seed_parts=seed_parts,
+            )
 
             return {
                 "status": "success",
