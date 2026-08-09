@@ -23,7 +23,18 @@ class MealPlanModel(Base):
     members: Mapped[list] = mapped_column(JSON, nullable=False)
     
     meal_plan: Mapped[dict] = mapped_column(JSON, nullable=False)
-    
+
+    # Which generator produced this plan. Existing rows predate pantry mode, so
+    # a server default backfills them as LIBRARY rather than leaving a null the
+    # app would have to interpret.
+    source: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        server_default="LIBRARY",
+        default="LIBRARY",
+        comment="LIBRARY (from the food library) or PANTRY (from home stock)"
+    )
+
     day_plans = relationship("MealPlanDayModel", back_populates="meal_plan", cascade="all, delete-orphan")
 
     # Define the reverse relationship with UserModel

@@ -34,11 +34,26 @@ class FoodModel(Base):
     # NEW: Reference portion size (all calories are per this amount)
     reference_portion_grams: Mapped[int] = mapped_column(
         Integer,
-        default=100, 
+        default=100,
+        # Matches the database, which already defaults this to 100. Declaring it
+        # keeps a bulk insert that bypasses the ORM from failing on a NOT NULL
+        # column, and stops autogenerate proposing to strip the default.
+        server_default="100",
         nullable=False,
         comment="Reference portion size in grams (default 100g). All calorie data is per this amount."
     )
-    
+
+    # What part of a plate this food plays. Nullable on purpose: where it is
+    # absent the role is derived from meal_type and macro_nutrient, so an
+    # unbackfilled food still competes for a slot. The column is needed because
+    # macro_nutrient cannot identify a vegetable — nothing in the library is
+    # tagged Fiber, so leafy greens currently derive as staples.
+    role: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        nullable=True,
+        comment="staple | protein | vegetable | fruit | beverage | side"
+    )
+
     # ARRAY columns for lists of enums - store as strings
     allergens: Mapped[Optional[List[str]]] = mapped_column(
         JSON, 
