@@ -1,23 +1,19 @@
 # Ignore CSV files
 *.csv
 
-# Ignore __pycache__ directories in specific folders
-controllers/__pycache__/
-controllers/helpers/__pycache__/
-routes/__pycache__/
-models/__pycache__/
-schemas/__pycache__/
-utils/__pycache__/
+# Python bytecode, wherever it lands. The previous per-directory list missed
+# migrations/, scripts/, services/ and tests/, so their .pyc files were tracked.
+__pycache__/
+*.py[cod]
 
-# Ignore __pycache__ in the main directory
-/__pycache__/
+# pytest
+.pytest_cache/
 
 # Ignore environment files
 .env
 
-# alembic folder
-alembic
-alembic.ini
+# Alembic is version-controlled: it is the only reproducible path to a
+# schema. Only the local scratch config stays out.
 
 
 # environment folder
@@ -30,3 +26,6 @@ logs
 firebaseCreds.json
 test.rest
 
+# Local scratch: agent worktrees and manual backups
+.claude/
+backup/
