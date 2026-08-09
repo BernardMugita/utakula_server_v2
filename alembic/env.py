@@ -38,6 +38,7 @@ from models.meal_plan_food_item_model import MealPlanFoodItemModel  # noqa: E402
 from models.membership_model import MembershipModel  # noqa: E402,F401
 from models.subscription_model import SubscriptionModel  # noqa: E402,F401
 from models.payment_history_model import PaymentHistoryModel  # noqa: E402,F401
+from models.pantry_item_model import PantryItemModel  # noqa: E402,F401
 
 config = context.config
 

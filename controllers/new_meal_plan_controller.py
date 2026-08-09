@@ -14,17 +14,20 @@ from models.meal_plan_food_item_model import MealPlanFoodItemModel
 from models.food_model import FoodModel
 from models.user_model import UserModel
 from models.user_metrics_model import UserMetricsModel
+from models.pantry_item_model import PantryItemModel
 
 from schemas.calorie_schema import CalorieRead
 from schemas.meal_plan_schema import (
     MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse,
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse,
-    SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse
+    SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse,
+    PlanSource
 )
 from schemas.food_schema import FoodRead
 
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
+from controllers.helpers.pantry_ledger import PantryLedger
 from controllers.helpers.tdee_calculator import TDEECalculator
 from utils.enums import BodyGoal
 
@@ -634,6 +637,59 @@ class MealPlanController:
 
             seed_parts = (user_id, iso_year, iso_week)
 
+            # Both modes run the same pipeline; pantry mode restricts the
+            # candidate pool to stock and tracks what it consumes.
+            if meal_plan_preferences.mode == PlanSource.PANTRY:
+                pantry_items = db.query(PantryItemModel).filter(
+                    PantryItemModel.user_id == user_id,
+                    PantryItemModel.quantity_grams > 0,
+                ).all()
+
+                if not pantry_items:
+                    return JSONResponse(
+                        status_code=status.HTTP_200_OK,
+                        content=SuggestMealPlanResponse(
+                            status="warning",
+                            message=(
+                                "Your pantry is empty. Add what you have at home, "
+                                "or generate a plan from the food library instead."
+                            ),
+                            payload=[]
+                        ).dict()
+                    )
+
+                stocked = {str(item.food_id) for item in pantry_items}
+                pantry_foods = [f for f in filtered_foods if str(f.food_id) in stocked]
+
+                result = await MealPlanHelpers.generate_from_pantry(
+                    pantry_foods,
+                    PantryLedger.from_items(pantry_items),
+                    target_calories,
+                    meal_plan_preferences.body_goal,
+                    library=filtered_foods,
+                    weight_kg=weight_kg,
+                    seed_parts=seed_parts,
+                )
+
+                return {
+                    "status": "success",
+                    "message": "Meal plan suggested from your home stock",
+                    "payload": {
+                        "id": "",
+                        "members": [],
+                        "meal_plan": result.days,
+                        "calculated_tdee": calculated_tdee,
+                        "target_calories": target_calories,
+                        "source": PlanSource.PANTRY,
+                        "days_covered": result.days_covered,
+                        "meals_covered": result.meals_covered,
+                        "meals_total": result.meals_total,
+                        "fully_covered": result.fully_covered,
+                        "coverage_message": result.summary(),
+                        "shopping_list": result.shopping_list,
+                    }
+                }
+
             # meal_plan is already in DayMealPlan-compatible shape:
             # [{ day, meal_plan: { breakfast, lunch, supper }, total_calories, total_macros }]
             # SelectedFood objects inside are Pydantic models — serializable directly.
@@ -655,7 +711,8 @@ class MealPlanController:
                     "members": [],
                     "meal_plan": meal_plan,
                     "calculated_tdee": calculated_tdee,
-                    "target_calories": target_calories
+                    "target_calories": target_calories,
+                    "source": PlanSource.LIBRARY,
                 }
             }
 

@@ -1,4 +1,5 @@
 # schemas/meal_plan_schema.py
+from enum import Enum
 from typing import Dict, Optional, Union
 import uuid
 from pydantic import BaseModel, Field
@@ -55,6 +56,23 @@ class MealPlanUpdate(BaseModel):
     meal_plan: list[DayMealPlan]
 
 
+class PlanSource(str, Enum):
+    """Which generator builds the plan."""
+
+    LIBRARY = "LIBRARY"
+    PANTRY = "PANTRY"
+
+
+class ShoppingListEntry(BaseModel):
+    """One line of what to buy to finish a partially covered week."""
+
+    role: str
+    needed_grams: float
+    meals_affected: int
+    meals: list[str] = []
+    suggestions: list[str] = []
+
+
 class MealPlanPreferences(BaseModel):
     """Schema for meal plan preferences with optional TDEE override"""
     body_goal: str = Field(..., description="User's body goal: WEIGHT_LOSS, MUSCLE_GAIN, or MAINTENANCE")
@@ -63,6 +81,11 @@ class MealPlanPreferences(BaseModel):
     medical_conditions: Optional[list[str]] = Field(default=[], description="List of medical conditions")
     daily_calorie_target: Optional[int] = Field(None, description="Optional manual calorie target override.")
     use_calculated_tdee: bool = Field(default=True, description="If True, uses TDEE from user metrics.")
+    # Defaults to LIBRARY so existing clients keep the behaviour they have.
+    mode: PlanSource = Field(
+        default=PlanSource.LIBRARY,
+        description="LIBRARY builds from the whole food library; PANTRY builds from home stock.",
+    )
 
 
 # ── Read schemas (what the API sends back) ───────────────────────────────────
@@ -97,6 +120,17 @@ class SuggestedMealPlan(BaseModel):
     meal_plan: list[DayMealPlan] | list | str
     calculated_tdee: Optional[float] = None
     target_calories: Optional[float] = None
+
+    # Only meaningful for PANTRY mode. Library mode always covers the week, so
+    # these stay at their defaults rather than being absent — one response shape
+    # for both modes keeps the client from branching on presence.
+    source: PlanSource = PlanSource.LIBRARY
+    days_covered: int = 7
+    meals_covered: int = 21
+    meals_total: int = 21
+    fully_covered: bool = True
+    coverage_message: Optional[str] = None
+    shopping_list: list[ShoppingListEntry] = []
 
 
 class MealPlanGet(BaseModel):

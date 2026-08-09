@@ -1,0 +1,244 @@
+"""Managing what a user has at home.
+
+Deliberately thin. The pantry is a list of quantities keyed to foods; all the
+judgement lives in the generator. The one piece of real logic here is seeding,
+which exists because an empty pantry makes pantry mode look broken on first use.
+"""
+
+import logging
+import uuid
+from datetime import datetime
+
+from fastapi import status
+from fastapi.responses import JSONResponse
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
+
+from controllers.helpers.food_roles import resolve_role
+from models.food_model import FoodModel
+from models.meal_plan_day_model import MealPlanDayModel
+from models.meal_plan_food_item_model import MealPlanFoodItemModel
+from models.meal_plan_meal_model import MealPlanMealModel
+from models.meal_plan_model import MealPlanModel
+from models.pantry_item_model import PantryItemModel
+from schemas.pantry_schema import (
+    PantryAddRequest,
+    PantryItemRead,
+    PantryItemRemove,
+    PantryResponse,
+    PantrySeedRequest,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class PantryController:
+    @staticmethod
+    def _serialize(items) -> list:
+        now = datetime.utcnow()
+        payload = []
+
+        for item in items:
+            food = item.food
+            expires = item.expires_at
+            payload.append(PantryItemRead(
+                id=item.id,
+                food_id=item.food_id,
+                food_name=food.name if food else "(removed food)",
+                image_url=food.image_url if food else None,
+                role=resolve_role(food).value if food else None,
+                quantity_grams=item.quantity_grams,
+                unit=item.unit,
+                purchased_at=item.purchased_at,
+                expires_at=expires,
+                days_until_expiry=(
+                    round((expires - now).total_seconds() / 86400.0, 1)
+                    if expires else None
+                ),
+            ))
+
+        return payload
+
+    def _load(self, db: Session, user_id: str):
+        return (
+            db.query(PantryItemModel)
+            .options(joinedload(PantryItemModel.food))
+            .filter(PantryItemModel.user_id == user_id)
+            .order_by(PantryItemModel.updated_at.desc())
+            .all()
+        )
+
+    def get_pantry(self, db: Session, current_user: dict):
+        try:
+            items = self._load(db, current_user["user_id"])
+            return PantryResponse(
+                status="success",
+                message=f"{len(items)} items in your stock",
+                payload=self._serialize(items),
+            )
+        except Exception:
+            logger.exception("Error reading pantry")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=PantryResponse(
+                    status="error", message="Could not read your pantry", payload=""
+                ).dict(),
+            )
+
+    def add_items(self, db: Session, request: PantryAddRequest, current_user: dict):
+        """Upsert stock. Unknown foods are reported rather than silently dropped."""
+        user_id = current_user["user_id"]
+
+        try:
+            requested = {item.food_id for item in request.items}
+            known = {
+                food.id for food in
+                db.query(FoodModel.id).filter(FoodModel.id.in_(requested)).all()
+            } if requested else set()
+            unknown = requested - known
+
+            existing = {
+                item.food_id: item
+                for item in db.query(PantryItemModel).filter(
+                    PantryItemModel.user_id == user_id,
+                    PantryItemModel.food_id.in_(known),
+                ).all()
+            } if known else {}
+
+            for entry in request.items:
+                if entry.food_id in unknown:
+                    continue
+
+                current = existing.get(entry.food_id)
+                if current:
+                    current.quantity_grams = (
+                        entry.quantity_grams if request.replace
+                        else current.quantity_grams + entry.quantity_grams
+                    )
+                    current.unit = entry.unit
+                    if entry.purchased_at:
+                        current.purchased_at = entry.purchased_at
+                    if entry.expires_at:
+                        current.expires_at = entry.expires_at
+                else:
+                    db.add(PantryItemModel(
+                        id=str(uuid.uuid4()),
+                        user_id=user_id,
+                        food_id=entry.food_id,
+                        quantity_grams=entry.quantity_grams,
+                        unit=entry.unit,
+                        purchased_at=entry.purchased_at,
+                        expires_at=entry.expires_at,
+                    ))
+
+            db.commit()
+
+            message = f"{len(request.items) - len(unknown)} items saved"
+            if unknown:
+                message += f"; {len(unknown)} were not recognised foods"
+
+            return PantryResponse(
+                status="success", message=message, payload=self._serialize(self._load(db, user_id))
+            )
+        except Exception:
+            db.rollback()
+            logger.exception("Error updating pantry")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=PantryResponse(
+                    status="error", message="Could not update your pantry", payload=""
+                ).dict(),
+            )
+
+    def remove_item(self, db: Session, request: PantryItemRemove, current_user: dict):
+        user_id = current_user["user_id"]
+
+        try:
+            deleted = db.query(PantryItemModel).filter(
+                PantryItemModel.user_id == user_id,
+                PantryItemModel.food_id == request.food_id,
+            ).delete(synchronize_session=False)
+            db.commit()
+
+            return PantryResponse(
+                status="success",
+                message="Removed from your stock" if deleted else "That item was not in your stock",
+                payload=self._serialize(self._load(db, user_id)),
+            )
+        except Exception:
+            db.rollback()
+            logger.exception("Error removing pantry item")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=PantryResponse(
+                    status="error", message="Could not update your pantry", payload=""
+                ).dict(),
+            )
+
+    def seed_from_history(self, db: Session, request: PantrySeedRequest, current_user: dict):
+        """Prefill a pantry from the foods this user's saved plans already use.
+
+        An empty pantry makes the feature look broken on first open, and asking
+        someone to type their whole kitchen in is worse. Their existing plans are
+        a good first guess at what they keep, and the quantities are a starting
+        point they can correct.
+        """
+        user_id = current_user["user_id"]
+
+        try:
+            if db.query(PantryItemModel).filter(PantryItemModel.user_id == user_id).count():
+                return PantryResponse(
+                    status="warning",
+                    message="Your pantry already has items; seeding was skipped.",
+                    payload=self._serialize(self._load(db, user_id)),
+                )
+
+            # Foods this user has actually planned, most-used first.
+            rows = (
+                db.query(
+                    MealPlanFoodItemModel.food_id,
+                    func.count(MealPlanFoodItemModel.id).label("uses"),
+                )
+                .join(MealPlanMealModel, MealPlanFoodItemModel.meal_id == MealPlanMealModel.id)
+                .join(MealPlanDayModel, MealPlanMealModel.day_plan_id == MealPlanDayModel.id)
+                .join(MealPlanModel, MealPlanDayModel.meal_plan_id == MealPlanModel.id)
+                .filter(MealPlanModel.user_id == user_id)
+                .group_by(MealPlanFoodItemModel.food_id)
+                .order_by(func.count(MealPlanFoodItemModel.id).desc())
+                .limit(request.limit)
+                .all()
+            )
+
+            if not rows:
+                return PantryResponse(
+                    status="warning",
+                    message="No saved plans to seed from — add your stock manually.",
+                    payload=[],
+                )
+
+            for food_id, _uses in rows:
+                db.add(PantryItemModel(
+                    id=str(uuid.uuid4()),
+                    user_id=user_id,
+                    food_id=food_id,
+                    quantity_grams=request.default_quantity_grams,
+                ))
+            db.commit()
+
+            return PantryResponse(
+                status="success",
+                message=(
+                    f"Seeded {len(rows)} foods from your previous plans. "
+                    "Adjust the quantities to match what you actually have."
+                ),
+                payload=self._serialize(self._load(db, user_id)),
+            )
+        except Exception:
+            db.rollback()
+            logger.exception("Error seeding pantry")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=PantryResponse(
+                    status="error", message="Could not seed your pantry", payload=""
+                ).dict(),
+            )
