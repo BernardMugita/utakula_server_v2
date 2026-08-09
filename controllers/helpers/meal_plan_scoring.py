@@ -15,7 +15,7 @@ new one.
 import math
 from dataclasses import dataclass
 from random import Random
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from schemas.meal_plan_schema import MacroBreakdown
 from utils.enums import BodyGoal
@@ -50,6 +50,11 @@ class ScoreWeights:
     macro_fit: float = 1.0
     goal_fit: float = 0.25
     penalty: float = 0.6
+    # Enough that a food someone keeps removing loses to a comparable
+    # alternative, not so much that it overrides a clearly better macro fit.
+    # Deliberately below macro_fit's range: preference nudges, it does not
+    # dictate. An explicit dislike is handled by suppression, not by weight.
+    affinity: float = 0.3
 
 
 def macro_targets(
@@ -141,12 +146,14 @@ def score_candidate(
     macro_fit_value: float,
     goal_fit_value: float,
     penalty_value: float = 0.0,
+    affinity_value: float = 0.0,
     weights: ScoreWeights = ScoreWeights(),
 ) -> float:
     """Combine the terms into one comparable number."""
     return (
         weights.macro_fit * macro_fit_value
         + weights.goal_fit * goal_fit_value
+        + weights.affinity * affinity_value
         - weights.penalty * penalty_value
     )
 
@@ -241,3 +248,52 @@ def seeded_rng(*parts) -> Random:
     changing part — a regeneration counter — returns a different one on demand.
     """
     return Random("|".join(str(part) for part in parts))
+
+
+# How much each observation moves a food's standing. Removing something is a
+# clearer statement than keeping it — a food survives an edit mostly by not
+# being noticed — so the negatives outweigh the positive.
+SIGNAL_WEIGHTS = {
+    "kept": 1.0,
+    "removed": -2.0,
+    "swapped": -2.0,
+    "disliked": -5.0,
+}
+
+# Evidence needed before a food's standing approaches its limit. Low enough
+# that a couple of removals are felt, high enough that one is not a verdict.
+AFFINITY_SATURATION = 4.0
+
+
+def affinity(signal_counts: Dict[str, int]) -> float:
+    """A food's standing with one user, in [-1, 1].
+
+    Zero means no evidence, which is what an unrated food gets — so the model
+    works on day one and sharpens as observations accumulate. The tanh keeps
+    repeated feedback meaningful without letting one very opinionated user
+    drive a food's score to an extreme the other terms cannot balance.
+    """
+    if not signal_counts:
+        return 0.0
+
+    total = sum(
+        SIGNAL_WEIGHTS.get(signal, 0.0) * count
+        for signal, count in signal_counts.items()
+    )
+    return math.tanh(total / AFFINITY_SATURATION)
+
+
+def suppressed_foods(standings: Optional[Dict] = None) -> set:
+    """Foods the user has explicitly rejected.
+
+    Inferred signals — kept, removed, swapped — are read as preference and go
+    through the affinity term, because the user never asked for anything to be
+    banned. An explicit dislike is a different statement: "stop offering me
+    this". No weighting makes a soft score reliably mean that, so it is a
+    filter instead.
+    """
+    return {
+        str(food_id)
+        for food_id, counts in (standings or {}).items()
+        if counts.get("disliked", 0) > 0
+    }

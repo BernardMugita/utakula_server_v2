@@ -18,6 +18,8 @@ from controllers.helpers.pantry_ledger import (
     waste_penalty,
 )
 from controllers.helpers.meal_plan_scoring import (
+    affinity,
+    suppressed_foods,
     goal_fit,
     macro_fit,
     macro_targets,
@@ -598,6 +600,7 @@ class MealPlanHelpers:
         variety: VarietyTracker,
         position: float,
         ledger: Optional[PantryLedger] = None,
+        standings: Optional[Dict] = None,
     ) -> Optional[Placement]:
         """Score every candidate for one slot and take a weighted pick.
 
@@ -610,6 +613,13 @@ class MealPlanHelpers:
         if not candidates:
             return None
 
+        # Honour an explicit rejection, but only while something else can fill
+        # the slot — an empty plate is a worse answer than a food they dislike.
+        rejected = suppressed_foods(standings)
+        if rejected:
+            preferred = [f for f in candidates if str(f.food_id) not in rejected]
+            candidates = preferred or candidates
+
         scored = []
         for food in candidates:
             fit = macro_fit(MealPlanHelpers._macro_profile(food), gap)
@@ -621,7 +631,8 @@ class MealPlanHelpers:
                 # must raise the score — hence the penalty is what is left.
                 repetition += waste_penalty(ledger, food.food_id)
 
-            scored.append((food, score_candidate(fit, tilt, repetition)))
+            liking = affinity((standings or {}).get(str(food.food_id), {}))
+            scored.append((food, score_candidate(fit, tilt, repetition, liking)))
 
         chosen = softmax_choice(scored, rng)
         if chosen is None:
@@ -731,6 +742,7 @@ class MealPlanHelpers:
         weight_kg: Optional[float],
         seed_parts: Sequence,
         ledger: Optional[PantryLedger] = None,
+        standings: Optional[Dict] = None,
     ) -> Tuple[List[Dict], List[Shortfall]]:
         """The shared loop behind both modes.
 
@@ -784,6 +796,7 @@ class MealPlanHelpers:
                         variety,
                         position,
                         ledger,
+                        standings,
                     )
 
                     if placement is None:
@@ -849,10 +862,12 @@ class MealPlanHelpers:
         body_goal: str,
         weight_kg: Optional[float] = None,
         seed_parts: Sequence = (),
+        standings: Optional[Dict] = None,
     ) -> List[Dict]:
         """Build a week from the whole food library."""
         days, _ = MealPlanHelpers._build_week(
-            food_list, daily_calorie_target, body_goal, weight_kg, seed_parts
+            food_list, daily_calorie_target, body_goal, weight_kg, seed_parts,
+            standings=standings,
         )
         return days
 
@@ -922,6 +937,7 @@ class MealPlanHelpers:
         library: Optional[List[FoodRead]] = None,
         weight_kg: Optional[float] = None,
         seed_parts: Sequence = (),
+        standings: Optional[Dict] = None,
     ) -> "PantryPlanResult":
         """Build a week from what the user actually has at home.
 
@@ -931,7 +947,8 @@ class MealPlanHelpers:
         rather than padded out with food the user does not own.
         """
         days, shortfalls = MealPlanHelpers._build_week(
-            pantry_foods, daily_calorie_target, body_goal, weight_kg, seed_parts, ledger
+            pantry_foods, daily_calorie_target, body_goal, weight_kg, seed_parts,
+            ledger, standings,
         )
 
         return PantryPlanResult(

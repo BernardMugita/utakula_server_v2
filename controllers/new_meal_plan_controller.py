@@ -28,12 +28,24 @@ from schemas.food_schema import FoodRead
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from controllers.helpers.pantry_ledger import PantryLedger
+from models.food_feedback_model import FeedbackSignal
+from controllers.helpers.feedback_helpers import (
+    diff_signals,
+    food_ids_in_plan,
+    record_signals,
+    standings_for,
+)
 from controllers.helpers.tdee_calculator import TDEECalculator
 from utils.enums import BodyGoal
 
 utils = HelperUtils()
 
 logger = logging.getLogger(__name__)
+
+VALID_SIGNALS = {
+    FeedbackSignal.KEPT, FeedbackSignal.REMOVED,
+    FeedbackSignal.SWAPPED, FeedbackSignal.DISLIKED,
+}
 
 
 class MealPlanController:
@@ -342,6 +354,46 @@ class MealPlanController:
                 ).dict()
             )
 
+    def submit_food_feedback(self, db: Session, request, current_user: dict):
+        """Record an explicit judgement about a food.
+
+        Edits already teach the model passively; this is for the user who wants
+        to say "stop suggesting this" without waiting to be offered it again.
+        """
+        if request.signal not in VALID_SIGNALS:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content=FoodFeedbackResponse(
+                    status="error",
+                    message=f"Unknown signal. Expected one of: {', '.join(sorted(VALID_SIGNALS))}",
+                ).dict(),
+            )
+
+        try:
+            if not db.query(FoodModel).filter(FoodModel.id == request.food_id).first():
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content=FoodFeedbackResponse(
+                        status="error", message="That food does not exist."
+                    ).dict(),
+                )
+
+            record_signals(db, current_user["user_id"], [(request.food_id, request.signal)])
+            db.commit()
+
+            return FoodFeedbackResponse(
+                status="success", message="Thanks — we will factor that into your next plan."
+            )
+        except Exception:
+            db.rollback()
+            logger.exception("Error recording food feedback")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=FoodFeedbackResponse(
+                    status="error", message="Could not record your feedback."
+                ).dict(),
+            )
+
     def update_user_meal_plan(self, db: Session, meal_plan_data: MealPlanUpdate, authorization: str):
         """
         Update user's meal plan.
@@ -385,6 +437,17 @@ class MealPlanController:
                         payload="No changes were made to the meal plan."
                     ).dict()
                 )
+
+            # What the user changed is the most honest signal we get about
+            # our own suggestions, and it costs the client nothing to collect.
+            record_signals(
+                db,
+                payload['user_id'],
+                diff_signals(
+                    food_ids_in_plan(meal_plan_info.meal_plan),
+                    food_ids_in_plan(meal_plan_dict),
+                ),
+            )
 
             # Update JSON blob (rollback copy)
             meal_plan_info.meal_plan = meal_plan_dict
@@ -636,6 +699,7 @@ class MealPlanController:
             iso_year, iso_week, _ = date.today().isocalendar()
 
             seed_parts = (user_id, iso_year, iso_week)
+            standings = standings_for(db, user_id)
 
             # Both modes run the same pipeline; pantry mode restricts the
             # candidate pool to stock and tracks what it consumes.
@@ -669,6 +733,7 @@ class MealPlanController:
                     library=filtered_foods,
                     weight_kg=weight_kg,
                     seed_parts=seed_parts,
+                    standings=standings,
                 )
 
                 return {
@@ -701,6 +766,7 @@ class MealPlanController:
                 meal_plan_preferences.body_goal,
                 weight_kg=weight_kg,
                 seed_parts=seed_parts,
+                standings=standings,
             )
 
             return {

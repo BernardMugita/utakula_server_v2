@@ -133,6 +133,21 @@ class SuggestedMealPlan(BaseModel):
     shopping_list: list[ShoppingListEntry] = []
 
 
+class FoodFeedbackRequest(BaseModel):
+    """An explicit judgement about a suggested food."""
+
+    food_id: str
+    signal: str = Field(
+        default="disliked",
+        description="disliked | removed | swapped | kept",
+    )
+
+
+class FoodFeedbackResponse(BaseModel):
+    status: str
+    message: str
+
+
 class MealPlanGet(BaseModel):
     """Schema for getting a meal plan by ID"""
     id: uuid.UUID
