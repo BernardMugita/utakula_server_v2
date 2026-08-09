@@ -6,7 +6,7 @@ from controllers.notification_controller import NotificationController
 from models.user_model import UserModel
 from schemas.notification_schema import NotificationHandlerResponse, NotificationSettings, SendNotificationRequest
 from firebase_admin import messaging
-from schemas.notification_schema import NotificationsTestSchema
+from utils.auth_dependency import get_current_user
 
 router = APIRouter()
 notification_controller = NotificationController()
@@ -61,10 +61,15 @@ def get_scheduled_jobs(
         authorization=authorization
     )
     
-# Create a test endpoint to verify the token works
+# Sends to the caller's own device. The target user_id previously came from the
+# request body on an unauthenticated route, so anyone could push a notification
+# to any user they could name.
 @router.post("/notifications/test-notification")
-async def test_notification(testSchema: NotificationsTestSchema, db: Session = Depends(get_db_connection)):
+async def test_notification(
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
+):
     return notification_controller.test_notification(
         db=db,
-        testSchema=testSchema
+        current_user=current_user
     )

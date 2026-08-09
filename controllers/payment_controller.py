@@ -1,5 +1,6 @@
+import logging
 from datetime import datetime, timedelta
-from fastapi import HTTPException, status, Header
+from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -12,30 +13,22 @@ from schemas.payment_schema import (
     CreatePaymentResponse, RetrievePaymentResponse, UpdatePaymentResponse
 )
 from utils.enums import PaymentStatus, PaymentMethod, SubscriptionStatus
-from utils.helper_utils import HelperUtils
 
-utils = HelperUtils()
+logger = logging.getLogger(__name__)
 
 class PaymentController:
     def __init__(self) -> None:
         pass
     
-    def initiate_payment(self, payment_request: InitiatePaymentRequest, db: Session, authorization: str = Header(...)):
+    def initiate_payment(self, payment_request: InitiatePaymentRequest, db: Session, current_user: dict):
         """
         Initiate payment for subscription.
         Creates payment record and returns checkout info.
         """
         try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            payload = utils.validate_JWT(token)
-            user_id = payload['user_id']
-            
+            user_id = current_user['user_id']
+
+
             # Get subscription
             subscription = db.query(SubscriptionModel).filter(
                 SubscriptionModel.id == str(payment_request.subscription_id)
@@ -53,11 +46,25 @@ class PaymentController:
                     ).dict()
                 )
             
+            if str(subscription.user_id) != str(user_id):
+                # Without this a caller could open a payment against, and pay
+                # into, another user's subscription.
+                return JSONResponse(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    content=InitiatePaymentResponse(
+                        status="error",
+                        message="You are not authorized to pay for this subscription",
+                        payment_id="",
+                        payment_reference=None,
+                        checkout_url=None
+                    ).dict()
+                )
+
             # Get membership to get price
             membership = db.query(MembershipModel).filter(
                 MembershipModel.id == subscription.membership_id
             ).first()
-            
+
             # Create payment record
             new_payment = PaymentHistoryModel(
                 subscription_id=str(subscription.id),
@@ -213,18 +220,20 @@ class PaymentController:
                 }
             )
     
-    def get_user_payment_history(self, user_id: str, db: Session, authorization: str = Header(...)):
+    def get_user_payment_history(self, user_id: str, db: Session, current_user: dict):
         """Get all payment history for a user"""
         try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
+            if str(current_user['user_id']) != str(user_id):
+                # The user_id in the path is not a lookup key a caller may choose.
+                return JSONResponse(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
+                    content=RetrievePaymentResponse(
+                        status="error",
+                        message="You are not authorized to view this payment history",
+                        payload=""
+                    ).dict()
                 )
-            
-            token = authorization[7:]
-            utils.validate_JWT(token)
-            
+
             payments = db.query(PaymentHistoryModel).filter(
                 PaymentHistoryModel.user_id == user_id
             ).order_by(PaymentHistoryModel.created_at.desc()).all()
@@ -237,33 +246,27 @@ class PaymentController:
                 payload=payment_list
             )
             
-        except Exception as e:
+        except Exception:
+            logger.exception("Error retrieving payment history")
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content=RetrievePaymentResponse(
                     status="error",
                     message="Error retrieving payment history",
-                    payload=str(e)
+                    payload=""
                 ).dict()
             )
     
-    def get_payment_by_id(self, payment_data: PaymentGet, db: Session, authorization: str = Header(...)):
+    def get_payment_by_id(self, payment_data: PaymentGet, db: Session, current_user: dict):
         """Get specific payment details"""
         try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            utils.validate_JWT(token)
-            
             payment = db.query(PaymentHistoryModel).filter(
                 PaymentHistoryModel.id == str(payment_data.payment_id)
             ).first()
-            
-            if not payment:
+
+            # Answers "not yours" and "does not exist" identically, so payment
+            # IDs cannot be probed for existence.
+            if not payment or str(payment.user_id) != str(current_user['user_id']):
                 return JSONResponse(
                     status_code=status.HTTP_404_NOT_FOUND,
                     content=RetrievePaymentResponse(
@@ -279,12 +282,13 @@ class PaymentController:
                 payload=PaymentRead.from_orm(payment)
             )
             
-        except Exception as e:
+        except Exception:
+            logger.exception("Error retrieving payment")
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content=RetrievePaymentResponse(
                     status="error",
                     message="Error retrieving payment",
-                    payload=str(e)
+                    payload=""
                 ).dict()
             )

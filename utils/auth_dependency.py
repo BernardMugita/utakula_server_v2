@@ -1,0 +1,102 @@
+"""Authentication expressed as a route dependency.
+
+Every controller method currently re-implements the same three lines — check the
+``Bearer `` prefix, slice the header, validate the token — about thirty times
+over. That duplication is how the payment endpoints came to validate a token and
+then never check who it belonged to: the authentication half was copied and the
+authorisation half was not.
+
+Declaring auth in the route signature instead puts the contract in one place,
+publishes it to the generated OpenAPI schema, and makes an unauthenticated route
+a visible absence rather than an invisible omission.
+
+Migrating a controller method:
+
+    # before
+    def get_thing(self, db, authorization: str = Header(...)):
+        if not authorization.startswith("Bearer "):
+            raise HTTPException(403, ...)
+        payload = utils.validate_JWT(authorization[7:])
+        user_id = payload['user_id']
+
+    # after — route side
+    @router.post("/things/get")
+    async def get_thing(db=Depends(get_db_connection),
+                        current_user: dict = Depends(get_current_user)):
+        return controller.get_thing(db, current_user)
+
+    # after — controller side
+    def get_thing(self, db, current_user: dict):
+        user_id = current_user['user_id']
+
+The payment routes are migrated as a worked example. The remaining routers still
+use the header-parsing pattern and should move over as they are next touched.
+"""
+
+import hmac
+import os
+
+from fastapi import Depends, Header, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from utils.jwt_utils import decode_access_token
+
+# auto_error=False so a missing header produces our own 401 with a
+# WWW-Authenticate challenge rather than the default 403.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+_UNAUTHENTICATED = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Not authenticated",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    """Resolve the caller from the Authorization header, or reject the request."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _UNAUTHENTICATED
+
+    claims = decode_access_token(credentials.credentials)
+
+    if not claims.get("user_id"):
+        # A signed token without an identity cannot authorise anything.
+        raise _UNAUTHENTICATED
+
+    return claims
+
+
+async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    """Resolve the caller and require the admin role."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to access this route",
+        )
+    return current_user
+
+
+async def require_internal_key(
+    provided_key: str = Header(default="", alias="X-Internal-Key"),
+) -> None:
+    """Guard for endpoints a scheduler calls, never a user.
+
+    Fails closed: if INTERNAL_API_KEY is unset the endpoint is unreachable
+    rather than open, so forgetting to configure it cannot silently expose a
+    job that rewrites subscription state.
+    """
+    expected = os.getenv("INTERNAL_API_KEY")
+
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Internal endpoints are disabled: INTERNAL_API_KEY is not configured",
+        )
+
+    if not hmac.compare_digest(provided_key, expected):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid internal key",
+        )

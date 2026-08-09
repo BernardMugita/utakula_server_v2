@@ -3,6 +3,10 @@ annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.12.1
 APScheduler==3.11.2
+# passlib is only a wrapper around a backend; CryptContext(schemes=["bcrypt"])
+# raises MissingBackendError without this. Held below 4.1 because passlib 1.7.4
+# reads bcrypt.__about__, which newer releases removed.
+bcrypt==4.0.1
 CacheControl==0.14.4
 certifi==2026.2.25
 cffi==2.0.0

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from connect import SessionLocal
 
 from controllers.subscription_controller import SubscriptionController
+from utils.auth_dependency import require_internal_key
 from schemas.subscription_schema import (
     SubscriptionCreate, SubscriptionUpgrade, SubscriptionCancel, SubscriptionStatusCheck,
     SubscriptionStatusResponse, CreateSubscriptionResponse, RetrieveSubscriptionResponse,
@@ -72,13 +73,19 @@ async def cancel_subscription(
     """
     return subscription_controller.cancel_subscription(cancel_data, db, authorization)
 
-@router.post("/subscriptions/process_expiry")
+@router.post(
+    "/subscriptions/process_expiry",
+    dependencies=[Depends(require_internal_key)],
+)
 async def process_subscription_expiry(
     db: Session = Depends(get_db_connection)
 ):
     """
     Background cron job endpoint.
     Checks and updates expired subscriptions daily.
-    Should be secured or called internally only.
+
+    Requires an X-Internal-Key header matching INTERNAL_API_KEY. This rewrites
+    the status of every expired subscription, so it must not be reachable by an
+    ordinary caller.
     """
     return subscription_controller.process_subscription_expiry(db)
