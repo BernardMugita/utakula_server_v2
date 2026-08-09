@@ -26,7 +26,6 @@ from utils.enums import BodyGoal
 utils = HelperUtils()
 
 logger = logging.getLogger(__name__)
-logging.basicConfig(filename='logs/logs.log', level=logging.INFO)
 
 class MealPlanController:
     def __init__(self) -> None:

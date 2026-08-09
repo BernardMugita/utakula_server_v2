@@ -17,6 +17,38 @@ from controllers.helpers.notification_scheduler import NotificationScheduler
 from utils.helper_utils import HelperUtils
 from connect import SessionLocal
 import logging
+import os
+from pathlib import Path
+
+
+def _configure_logging() -> None:
+    """Configure logging once, at the entrypoint, not in imported modules.
+
+    Several library modules used to call logging.basicConfig at import time,
+    three of them with filename='logs/logs.log'. Only the first call has any
+    effect, so whichever module imported first won and the file handler was
+    silently never installed. Worse, on a checkout with no logs/ directory —
+    it is gitignored — importing those modules first raised FileNotFoundError
+    and took the process down.
+
+    Set LOG_FILE to write to disk; the directory is created if missing.
+    """
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+
+    log_file = os.getenv("LOG_FILE")
+    if log_file:
+        path = Path(log_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(path))
+
+    logging.basicConfig(
+        level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        handlers=handlers,
+    )
+
+
+_configure_logging()
 
 # Setup logger
 logger = logging.getLogger(__name__)
