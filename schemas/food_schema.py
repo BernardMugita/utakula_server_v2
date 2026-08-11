@@ -2,7 +2,20 @@ from typing import List, Optional, Union
 import uuid
 from pydantic import BaseModel
 
-from schemas.calorie_schema import CalorieRead
+from schemas.calorie_schema import CalorieRead, FoodRead
+
+# FoodRead is re-exported, not redefined. A second copy used to live here and
+# the two drifted: the generator is written against the one in calorie_schema,
+# which carries `role`, while the API served this one, which did not. Pydantic
+# ignores unknown keyword arguments, so `new_meal_plan_controller` passing
+# `role=food.role` was dropped in silence and the planner fell back to guessing
+# roles from macro_nutrient — the exact guesswork the column was added to end.
+# Every test imported the other copy and passed throughout.
+#
+# One class now, so a field added for one caller cannot go missing for the
+# other. It belongs in a food module rather than a calorie one; moving it is a
+# wide rename best done on its own.
+__all__ = ["FoodRead"]
 
 
 class FoodCreate(BaseModel):
@@ -15,18 +28,6 @@ class FoodCreate(BaseModel):
     allergens: List[str] = []
     suitable_for_conditions: List[str] = []
     calories: CalorieRead
-    
-class FoodRead(BaseModel):
-    food_id: uuid.UUID
-    name: str
-    calories: Optional[CalorieRead] = None
-    image_url: str
-    macro_nutrient: str
-    meal_type: str
-    reference_portion_grams: int
-    dietary_tags: List[str] = []
-    allergens: List[str] = []
-    suitable_for_conditions: List[str] = []
 
 class CreateFoodResponse(BaseModel):
     status: str

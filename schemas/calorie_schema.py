@@ -1,6 +1,8 @@
 import uuid
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 from typing import Optional
+
+from schemas.food_ingredient_schema import IngredientRead
 
 # Nutrient Breakdown Schema
 class NutrientBreakdown(BaseModel):
@@ -41,7 +43,10 @@ class CalorieRead(BaseModel):
         populate_by_name = True
 
 class FoodRead(BaseModel):
-    food_id: uuid.UUID
+    # The column is `food_id` but the mapped attribute is `id`, so reading a
+    # FoodModel directly has to accept either. The serialised key stays
+    # `food_id` — clients see no change.
+    food_id: uuid.UUID = Field(validation_alias=AliasChoices("food_id", "id"))
     image_url: str
     name: str
     macro_nutrient: str
@@ -65,6 +70,15 @@ class FoodRead(BaseModel):
     dietary_tags: list[str] = Field(default_factory=list)
     allergens: list[str] = Field(default_factory=list)
     suitable_for_conditions: list[str] = Field(default_factory=list)
+
+    # Whether this food may be served as a meal. Base ingredients are shoppable
+    # and storable, but nobody should be offered 300 g of wheat flour.
+    is_plannable: bool = True
+
+    # What the food is made of; empty for a base food. Empty is the meaningful
+    # answer rather than a missing one — having no ingredients is precisely what
+    # makes a food something you buy.
+    ingredients: list[IngredientRead] = Field(default_factory=list)
 
     @field_validator("dietary_tags", "allergens", "suitable_for_conditions", mode="before")
     @classmethod
