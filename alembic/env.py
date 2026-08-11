@@ -40,6 +40,7 @@ from models.subscription_model import SubscriptionModel  # noqa: E402,F401
 from models.payment_history_model import PaymentHistoryModel  # noqa: E402,F401
 from models.pantry_item_model import PantryItemModel  # noqa: E402,F401
 from models.food_feedback_model import FoodFeedbackModel  # noqa: E402,F401
+from models.food_ingredient_model import FoodIngredientModel  # noqa: E402,F401
 
 config = context.config
 

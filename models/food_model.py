@@ -1,7 +1,7 @@
 from typing import List, Optional, Union
 import uuid
 from enum import Enum
-from sqlalchemy import JSON, String, Integer, Enum as SqlEnum
+from sqlalchemy import JSON, Boolean, String, Integer, Enum as SqlEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.models import Base
 from utils.enums import FoodAllergy, DietaryRestriction, MedicalDietaryCondition
@@ -54,6 +54,18 @@ class FoodModel(Base):
         comment="staple | protein | vegetable | fruit | beverage | side"
     )
 
+    # Whether this food may be served as a meal. Base ingredients — flour, oil,
+    # tea leaves — are shoppable and can sit in a pantry, but nobody should be
+    # offered 300 g of wheat flour as a staple. Defaults true so every food that
+    # exists today keeps competing for a slot exactly as it does now.
+    is_plannable: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default="1",
+        default=True,
+        comment="False for base ingredients: shoppable and storable, never planned"
+    )
+
     # ARRAY columns for lists of enums - store as strings
     allergens: Mapped[Optional[List[str]]] = mapped_column(
         JSON, 
@@ -73,3 +85,12 @@ class FoodModel(Base):
     
     # Relationship with CalorieModel
     calories = relationship("CalorieModel", back_populates="food", uselist=False)
+
+    # What this food is made of. Empty for a base food, which is what makes it
+    # base — the expansion recurses until it runs out of edges.
+    ingredients = relationship(
+        "FoodIngredientModel",
+        foreign_keys="FoodIngredientModel.food_id",
+        back_populates="food",
+        cascade="all, delete-orphan",
+    )

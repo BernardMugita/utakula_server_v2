@@ -1,4 +1,48 @@
-from .user_model import UserModel
-from .meal_plan_model import MealPlanModel
-from .food_model import FoodModel
+"""Every model, imported for the side effect of registering it.
+
+SQLAlchemy resolves a relationship named by string — `relationship("Foo")` —
+out of the declarative registry, and a class only joins that registry when its
+module is imported. Resolution happens when mappers configure, on the first
+query of the process rather than at import, so a missing name here surfaces as
+a runtime InvalidRequestError somewhere unrelated: the symptom that reported
+`FoodIngredientModel` was a notification reload.
+
+Importing any submodule runs this file first, so listing every model here means
+a controller that imports only the one model it needs still gets a complete
+registry. `alembic/env.py` keeps its own list for metadata rather than relying
+on this one.
+"""
+
 from .calorie_model import CalorieModel
+from .food_feedback_model import FoodFeedbackModel
+from .food_ingredient_model import FoodIngredientModel
+from .food_model import FoodModel
+from .meal_plan_day_model import MealPlanDayModel
+from .meal_plan_food_item_model import MealPlanFoodItemModel
+from .meal_plan_meal_model import MealPlanMealModel
+from .meal_plan_model import MealPlanModel
+from .membership_model import MembershipModel
+from .notification_model import NotificationModel
+from .pantry_item_model import PantryItemModel
+from .payment_history_model import PaymentHistoryModel
+from .subscription_model import SubscriptionModel
+from .user_metrics_model import UserMetricsModel
+from .user_model import UserModel
+
+__all__ = [
+    "CalorieModel",
+    "FoodFeedbackModel",
+    "FoodIngredientModel",
+    "FoodModel",
+    "MealPlanDayModel",
+    "MealPlanFoodItemModel",
+    "MealPlanMealModel",
+    "MealPlanModel",
+    "MembershipModel",
+    "NotificationModel",
+    "PantryItemModel",
+    "PaymentHistoryModel",
+    "SubscriptionModel",
+    "UserMetricsModel",
+    "UserModel",
+]
