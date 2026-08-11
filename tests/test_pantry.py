@@ -12,6 +12,7 @@ from controllers.helpers.pantry_ledger import (
     Shortfall,
     waste_penalty,
 )
+from controllers.pantry_controller import PantryController
 from tests.test_meal_plan_generation import library
 from utils.enums import BodyGoal
 
@@ -40,10 +41,16 @@ def stock(**grams_by_name):
 
 def generate(ledger, foods, catalogue=None, calories=2200,
              goal=BodyGoal.MAINTENANCE.name) -> PantryPlanResult:
+    """The library goes in; the ledger decides what of it can be served.
+
+    `foods` is kept because the fixtures build stock by name and hand both back,
+    but it is no longer what the pool is made of. That is the change: a caller
+    cannot know what a kitchen can cook, only the ledger can.
+    """
     return asyncio.run(
         MealPlanHelpers.generate_from_pantry(
-            foods, ledger, calories, goal,
-            library=catalogue if catalogue is not None else foods,
+            catalogue if catalogue is not None else foods,
+            ledger, calories, goal,
             seed_parts=("p", 2026, 32),
         )
     )
@@ -216,7 +223,12 @@ def test_a_pantry_missing_only_breakfast_still_reports_its_lunches():
 
     assert result.meals_covered >= 14, "lunches and suppers should be covered"
     assert "breakfast" in result.uncovered_meals()
-    assert "lunch" in result.summary()
+    # The sentence names what is short and counts what is covered. It used to
+    # name the covered sittings instead, which turned "breakfast fell short on
+    # two of seven days" into "breakfast is not covered".
+    assert result.short_sittings() == {"breakfast": 7}
+    assert "14 of 21" in result.summary()
+    assert "7 breakfasts" in result.summary()
 
 
 def test_a_shopping_list_names_what_ran_out():
@@ -310,3 +322,114 @@ def test_a_shortfall_describes_itself_in_plain_words():
     described = Shortfall(day="Friday", meal="supper", role="protein", needed_grams=150).describe()
 
     assert "Friday" in described and "protein" in described
+
+
+# ── what a pantry row is called, now that it can hold either kind ─────────────
+
+def a_food(name, *, role=None, plannable=True,
+           meal_type="lunch or supper", macro="carbohydrate"):
+    return types.SimpleNamespace(
+        name=name, role=role, is_plannable=plannable,
+        meal_type=meal_type, macro_nutrient=macro,
+    )
+
+
+@pytest.mark.parametrize("food,expected", [
+    # A stored role is the answer wherever the seeding gave one. Beef is a
+    # protein raw or cooked, and saying so is useful.
+    (a_food("Beef (Raw)", role="protein", plannable=False), "protein"),
+    (a_food("Ugali", role="staple"), "staple"),
+    # Silence beats invention. Deriving from the macro nutrient made cardamom a
+    # beverage and cinnamon a staple — answers a user would have to unlearn.
+    (a_food("Cardamom", plannable=False, meal_type="beverage"), None),
+    (a_food("Cinnamon", plannable=False), None),
+    (a_food("Cooking Oil", plannable=False, macro="fat"), None),
+    # A dish with no stored role is still on a plate, so it still gets one.
+    (a_food("Some Stew", macro="protein"), "protein"),
+    (None, None),
+])
+def test_only_food_that_reaches_a_plate_is_given_a_role(food, expected):
+    assert PantryController._role_of(food) == expected
+
+
+def test_a_removed_food_does_not_claim_to_be_an_ingredient():
+    """The row survives its food being deleted, and the serialiser has to pick
+    something. A dish is the safe reading: it is what every row was before
+    ingredients could be stocked."""
+    assert PantryController._role_of(None) is None
+
+
+# ── the sentence the user actually reads ─────────────────────────────────────
+
+def result_short(*missed, days=7):
+    """A week of `days` with the given (day, meal) sittings unfilled."""
+    return PantryPlanResult(
+        days=[{"day": f"Day {i}"} for i in range(days)],
+        shortfalls=[
+            Shortfall(day=day, meal=meal, role="staple", needed_grams=150)
+            for day, meal in missed
+        ],
+        shopping_list=[],
+    )
+
+
+def test_a_sitting_short_on_two_days_is_not_a_sitting_that_is_missing():
+    """The defect this replaced. Breakfast short on two of seven days was
+    reported as breakfast not covered, and the other five vanished."""
+    result = result_short(("Day 0", "breakfast"), ("Day 1", "breakfast"))
+
+    assert result.short_sittings() == {"breakfast": 2}
+    assert "2 breakfasts" in result.summary()
+    assert "19 of 21" in result.summary()
+
+
+def test_one_sitting_short_is_singular():
+    assert "1 supper" in result_short(("Day 3", "supper")).summary()
+    assert "1 suppers" not in result_short(("Day 3", "supper")).summary()
+
+
+def test_a_sitting_missing_two_things_is_still_one_sitting_to_shop_for():
+    """A supper with no staple and no protein is one supper, not two."""
+    result = PantryPlanResult(
+        days=[{"day": "Day 0"}],
+        shortfalls=[
+            Shortfall(day="Day 0", meal="supper", role="staple", needed_grams=150),
+            Shortfall(day="Day 0", meal="supper", role="protein", needed_grams=150),
+        ],
+        shopping_list=[],
+    )
+
+    assert result.short_sittings() == {"supper": 1}
+
+
+def test_several_sittings_short_read_as_a_sentence():
+    result = result_short(
+        ("Day 0", "breakfast"), ("Day 1", "lunch"), ("Day 2", "supper"),
+    )
+
+    assert "1 breakfast, 1 lunch and 1 supper" in result.summary()
+
+
+@pytest.mark.parametrize("meal,count,expected", [
+    ("breakfast", 1, "1 breakfast"),
+    ("breakfast", 3, "3 breakfasts"),
+    # A bare "s" gave "3 lunchs", which makes a reader trust the number beside
+    # it slightly less.
+    ("lunch", 1, "1 lunch"),
+    ("lunch", 3, "3 lunches"),
+    ("supper", 4, "4 suppers"),
+])
+def test_sittings_are_counted_in_english(meal, count, expected):
+    result = result_short(*[(f"Day {i}", meal) for i in range(count)])
+
+    assert expected in result.summary()
+
+
+def test_the_summary_does_not_promise_the_plan_completes_itself():
+    """"The shopping list fills in breakfast" said the gap would be closed. It
+    is a list of things to go and buy, and someone finds out otherwise at
+    supper time."""
+    summary = result_short(("Day 0", "breakfast")).summary()
+
+    assert "fills in" not in summary
+    assert "shopping list" in summary

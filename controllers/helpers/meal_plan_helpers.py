@@ -39,15 +39,30 @@ logger = logging.getLogger(__name__)
 MIN_VIABLE_FOODS = 8
 
 
+def _plural(word: str, count: int) -> str:
+    """Enough English for the three words this has to say.
+
+    A bare "s" gives "3 lunchs", which is the sort of thing that makes a user
+    trust the number next to it slightly less.
+    """
+    if count == 1:
+        return word
+    return f"{word}es" if word.endswith(("ch", "sh", "s", "x", "z")) else f"{word}s"
+
+
 @dataclass(frozen=True)
 class FilterOutcome:
-    """What survived dietary filtering, and which requirement removed the rest."""
+    """What survived filtering, and which requirement removed the rest."""
 
     foods: List[FoodRead]
     considered: int
     excluded_by_allergen: int
     excluded_by_restriction: int
     excluded_by_condition: int
+    # Base ingredients — flour, dry rice, cooking oil. Counted apart from the
+    # dietary exclusions because they are not the user's doing, and blaming
+    # their allergies for a pool that flour was never in would be a lie.
+    excluded_as_ingredient: int = 0
 
     @property
     def remaining(self) -> int:
@@ -71,7 +86,8 @@ class FilterOutcome:
         """One line for the log."""
         return (
             f"{self.remaining}/{self.considered} foods remain "
-            f"(allergens -{self.excluded_by_allergen}, "
+            f"(ingredients -{self.excluded_as_ingredient}, "
+            f"allergens -{self.excluded_by_allergen}, "
             f"restrictions -{self.excluded_by_restriction}, "
             f"conditions -{self.excluded_by_condition})"
         )
@@ -220,26 +236,47 @@ class PantryPlanResult:
         affected = {s.meal for s in self.shortfalls}
         return [meal.value for meal in Meal if meal.value in affected]
 
+    def short_sittings(self) -> Dict[str, int]:
+        """How many of each sitting fell short, in the order they occur.
+
+        Counted per sitting rather than per shortfall: a supper missing both a
+        staple and a protein is one supper to shop for, not two.
+        """
+        missed = {(s.day, s.meal) for s in self.shortfalls}
+        counts = {
+            meal.value: sum(1 for _, m in missed if m == meal.value)
+            for meal in Meal
+        }
+        return {meal: n for meal, n in counts.items() if n}
+
     def summary(self) -> str:
+        """One honest sentence about how far the stock goes.
+
+        This used to say "your stock covers lunch and supper, the shopping list
+        fills in breakfast", which was wrong twice over. Breakfast short on two
+        days out of seven was reported as breakfast not covered at all. And the
+        shopping list does not fill anything in — it is a list of what to go and
+        buy, and promising that the plan completes itself is exactly the sort of
+        thing someone finds out at supper time.
+        """
         if self.fully_covered:
             return "Your stock covers the whole week."
 
         if self.meals_covered == 0:
             return "There is not enough in your stock to build a meal yet."
 
-        missing = self.uncovered_meals()
-        covered = [meal.value for meal in Meal if meal.value not in missing]
-
-        if covered:
-            return (
-                f"Your stock covers {' and '.join(covered)} for the week "
-                f"({self.meals_covered} of {self.meals_total} meals). "
-                f"The shopping list fills in {' and '.join(missing)}."
-            )
+        short = [
+            f"{count} {_plural(meal, count)}"
+            for meal, count in self.short_sittings().items()
+        ]
+        gaps = (
+            " and ".join(short) if len(short) < 3
+            else f"{', '.join(short[:-1])} and {short[-1]}"
+        )
 
         return (
             f"Your stock covers {self.meals_covered} of {self.meals_total} meals. "
-            "The shopping list fills the rest."
+            f"The {gaps} still to cover are on the shopping list."
         )
 
 
@@ -296,22 +333,34 @@ class MealPlanHelpers:
         medical_conditions: List[str],
         food_list: List[FoodRead]
     ) -> FilterOutcome:
-        """Filter foods by dietary requirements, recording what removed what.
+        """Turn a library into a candidate pool, recording what removed what.
 
-        The counts matter as much as the result. A user declaring several
-        restrictions against a sparsely tagged library can see the pool collapse
-        to a handful of foods, and a week generated from those few reads as
-        random rather than restrictive. Callers should check `is_viable` and
-        report `explain()` instead of generating from whatever survived.
+        Base ingredients go first and unconditionally. They are foods so they
+        can be bought and kept in a pantry, but a plate of wheat flour is not a
+        meal, and counting them towards viability is worse than merely
+        cosmetic: a user whose restrictions leave six real foods and four
+        ingredients reads as viable and is served a week drawn from six.
+
+        The dietary counts matter as much as the result. A user declaring
+        several restrictions against a sparsely tagged library can see the pool
+        collapse to a handful of foods, and a week generated from those few
+        reads as random rather than restrictive. Callers should check
+        `is_viable` and report `explain()` instead of generating from whatever
+        survived.
         """
+        considered = len(food_list)
+        food_list = [food for food in food_list if food.is_plannable]
+        as_ingredient = considered - len(food_list)
+
         if not (dietary_restrictions or allergies or medical_conditions):
-            logger.info("No dietary requirements, returning all foods")
+            logger.info("No dietary requirements, returning all servable foods")
             return FilterOutcome(
                 foods=list(food_list),
-                considered=len(food_list),
+                considered=considered,
                 excluded_by_allergen=0,
                 excluded_by_restriction=0,
                 excluded_by_condition=0,
+                excluded_as_ingredient=as_ingredient,
             )
 
         logger.info(
@@ -348,10 +397,11 @@ class MealPlanHelpers:
 
         outcome = FilterOutcome(
             foods=kept,
-            considered=len(food_list),
+            considered=considered,
             excluded_by_allergen=by_allergen,
             excluded_by_restriction=by_restriction,
             excluded_by_condition=by_condition,
+            excluded_as_ingredient=as_ingredient,
         )
 
         logger.info("Dietary filtering: %s", outcome.summary())
@@ -649,10 +699,16 @@ class MealPlanHelpers:
             )
 
         if ledger is not None:
-            grams = ledger.cap(chosen.food_id, grams)
+            # What the ledger quotes is worked out per food, and cannot know
+            # what else is drawing on the same bag of flour. So the portion is
+            # what it actually managed to serve, not what was asked for.
+            grams = ledger.take(chosen.food_id, ledger.cap(chosen.food_id, grams))
             if grams < MIN_USABLE_GRAMS:
+                # Too little to be a portion. Give back what it cost rather than
+                # leaving stock spent on a plate that never happened.
+                if grams > 0:
+                    ledger.restore(chosen.food_id, grams)
                 return None
-            ledger.take(chosen.food_id, grams)
 
         variety.record(chosen.food_id, position)
         return Placement(
@@ -686,10 +742,11 @@ class MealPlanHelpers:
         def ceiling_for(placement: Placement) -> float:
             if ledger is None:
                 return ABSOLUTE_MAX_GRAMS
-            # Its own portion plus whatever is left of that food.
+            # Its own portion plus whatever is left — cooked, or still in the
+            # ingredients it could be made from.
             return min(
                 ABSOLUTE_MAX_GRAMS,
-                placement.selected.grams + ledger.available(placement.food.food_id),
+                placement.selected.grams + ledger.supply(placement.food.food_id),
             )
 
         elastic = [p for p in placements if p.slot.elastic]
@@ -722,7 +779,13 @@ class MealPlanHelpers:
                 if ledger is not None:
                     delta = grams - previous
                     if delta > 0:
-                        ledger.take(placement.food.food_id, delta)
+                        # Growing may fall short of the ceiling for the same
+                        # reason a first helping can: the estimate was per food.
+                        grams = round(
+                            previous + ledger.take(placement.food.food_id, delta), 1
+                        )
+                        if grams == previous:
+                            continue
                     else:
                         ledger.restore(placement.food.food_id, -delta)
 
@@ -751,6 +814,20 @@ class MealPlanHelpers:
         is consumed. Everything else — templates, scoring, variety,
         reconciliation — is identical, which is the point.
         """
+        # The invariant rather than a repeat of the caller's filtering. Every
+        # route into generation passes through here — library, pantry, and
+        # whatever is written next — so a pool assembled somewhere that forgot
+        # still cannot put flour on a plate. The filtering upstream is what
+        # keeps the counts and the viability verdict honest; this is what keeps
+        # the plate right.
+        unservable = [food for food in food_list if not food.is_plannable]
+        if unservable:
+            logger.warning(
+                "Dropping %d base ingredients from the candidate pool: %s",
+                len(unservable), ", ".join(food.name for food in unservable[:5]),
+            )
+            food_list = [food for food in food_list if food.is_plannable]
+
         if body_goal not in MealPlanHelpers.CALORIE_DISTRIBUTION:
             logger.warning("Unknown body goal %s, defaulting to MAINTENANCE", body_goal)
             body_goal = BodyGoal.MAINTENANCE.name
@@ -896,12 +973,15 @@ class MealPlanHelpers:
             occasions[shortfall.role] = occasions.get(shortfall.role, 0) + 1
             meals.setdefault(shortfall.role, set()).add(shortfall.meal)
 
+        # Asked of the ledger rather than read off the shelf, because having a
+        # thing and being able to make it are now the same answer to "do I need
+        # to buy this". Telling someone to buy mandazi when they have the flour,
+        # milk and sugar for it is the noise this exists to avoid.
+        #
         # A usable amount, not merely a non-zero one: 20 g of chicken left is
         # effectively out, and is exactly what the user needs to restock.
-        in_pantry = {
-            str(food_id) for food_id, left in ledger.remaining.items()
-            if left >= MIN_USABLE_GRAMS
-        }
+        def still_have(food) -> bool:
+            return ledger.can_supply(food.food_id, MIN_USABLE_GRAMS)
 
         entries = []
         for role, grams in sorted(needed.items(), key=lambda item: -item[1]):
@@ -909,9 +989,15 @@ class MealPlanHelpers:
 
             # Prefer foods that suit the meals that actually fell short — a
             # breakfast gap wants breakfast foods, not another supper staple.
+            # Servable foods only. This list answers "what would fill Tuesday's
+            # supper", so naming an ingredient here would be answering a
+            # different question — that one belongs to the ingredient shopping
+            # list, which expands the dish once it has been chosen.
             suitable = [
                 food for food in library
-                if resolve_role(food).value == role and str(food.food_id) not in in_pantry
+                if food.is_plannable
+                and resolve_role(food).value == role
+                and not still_have(food)
             ]
             preferred = [
                 food for food in suitable
@@ -930,11 +1016,10 @@ class MealPlanHelpers:
 
     @staticmethod
     async def generate_from_pantry(
-        pantry_foods: List[FoodRead],
+        library: List[FoodRead],
         ledger: PantryLedger,
         daily_calorie_target: float,
         body_goal: str,
-        library: Optional[List[FoodRead]] = None,
         weight_kg: Optional[float] = None,
         seed_parts: Sequence = (),
         standings: Optional[Dict] = None,
@@ -942,19 +1027,26 @@ class MealPlanHelpers:
         """Build a week from what the user actually has at home.
 
         Runs the same pipeline as library mode with the candidate pool
-        restricted to stock and a ledger decrementing behind it. A week that
-        stock cannot cover comes back partially filled with a shopping list
-        rather than padded out with food the user does not own.
+        restricted to what stock can serve and a ledger decrementing behind it.
+        A week that stock cannot cover comes back partially filled with a
+        shopping list rather than padded out with food the user does not own.
+
+        The pool is worked out here rather than handed in, because "what is in
+        stock" is no longer a question a caller can answer. A kitchen with maize
+        and beans in it can put githeri on the table without a gram of githeri
+        anywhere, and only the ledger — which holds the recipes — knows that.
+        Callers used to pass the foods whose ids matched a pantry row, which
+        after ingredients shipped was an almost empty list.
         """
+        candidates = ledger.usable_foods(library)
+
         days, shortfalls = MealPlanHelpers._build_week(
-            pantry_foods, daily_calorie_target, body_goal, weight_kg, seed_parts,
+            candidates, daily_calorie_target, body_goal, weight_kg, seed_parts,
             ledger, standings,
         )
 
         return PantryPlanResult(
             days=days,
             shortfalls=shortfalls,
-            shopping_list=MealPlanHelpers._shopping_list(
-                shortfalls, library or pantry_foods, ledger
-            ),
+            shopping_list=MealPlanHelpers._shopping_list(shortfalls, library, ledger),
         )

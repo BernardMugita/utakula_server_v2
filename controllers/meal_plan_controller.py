@@ -3,13 +3,12 @@ import asyncio
 import logging
 from fastapi import HTTPException, Header, status
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from models.calorie_model import CalorieModel
 from models.meal_plan_model import MealPlanModel
 from models.user_model import UserModel
 from models.user_metrics_model import UserMetricsModel
-from schemas.calorie_schema import CalorieRead
 from schemas.meal_plan_schema import (
     MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse, 
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse, 
@@ -174,35 +173,28 @@ class MealPlanController:
                     detail="Daily calorie target seems unusually high. Please verify."
                 )
             
-            # Fetch all foods from database
-            food_list = db.query(FoodModel).all()
-            
+            # Fetch all foods from database. Base ingredients are excluded: they
+            # exist to be bought and stored, not served as a meal.
+            food_list = (
+                db.query(FoodModel)
+                .options(
+                    joinedload(FoodModel.calories),
+                    selectinload(FoodModel.ingredients),
+                )
+                .filter(FoodModel.is_plannable.is_(True))
+                .all()
+            )
+
             if not food_list:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="No foods available in the database. Please add foods first."
                 )
-            
-            # Convert to FoodRead schema
-            food_list = [
-                FoodRead(
-                    food_id=food.id,
-                    name=food.name,
-                    calories=CalorieRead(
-                        calorie_id=food.calories.id,
-                        food_id=food.calories.food_id,
-                        total=food.calories.total,
-                        breakdown=food.calories.breakdown
-                    ),  
-                    reference_portion_grams=food.reference_portion_grams,
-                    dietary_tags=food.dietary_tags,
-                    allergens=food.allergens,
-                    suitable_for_conditions=food.suitable_for_conditions,
-                    image_url=food.image_url,
-                    macro_nutrient=food.macro_nutrient,
-                    meal_type=food.meal_type
-                ) for food in food_list
-            ]
+
+            # Read off the model. Named field by field this list had fallen a
+            # column behind twice over — it never passed `role`, so this
+            # generator had no way to tell a leafy green from a protein.
+            food_list = [FoodRead.model_validate(food) for food in food_list]
             
             logger.info(f"Processing meal plan for user: {user_id}")
             logger.info(f"Body Goal: {meal_plan_preferences.body_goal}, Target Calories: {target_calories:.0f} kcal")

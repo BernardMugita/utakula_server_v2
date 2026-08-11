@@ -34,6 +34,23 @@ logger = logging.getLogger(__name__)
 
 class PantryController:
     @staticmethod
+    def _role_of(food) -> str | None:
+        """What part of a plate this food plays, or nothing if it plays none.
+
+        Roles describe a plate, and a base ingredient is never on one. Deriving
+        one for them from macro_nutrient — which is what happens to any food
+        with no stored role — gives answers worse than silence: cardamom came
+        back a beverage and cinnamon a staple. So a stored role is used where
+        the seeding gave one (beef is a protein raw or cooked, and it is useful
+        to say so) and nothing is invented where it did not.
+        """
+        if food is None:
+            return None
+        if food.role:
+            return food.role
+        return resolve_role(food).value if food.is_plannable else None
+
+    @staticmethod
     def _serialize(items) -> list:
         now = datetime.utcnow()
         payload = []
@@ -46,7 +63,12 @@ class PantryController:
                 food_id=item.food_id,
                 food_name=food.name if food else "(removed food)",
                 image_url=food.image_url if food else None,
-                role=resolve_role(food).value if food else None,
+                role=PantryController._role_of(food),
+                # A pantry legitimately holds both now: dishes cooked ahead, and
+                # the flour the next batch will be made from. They cannot be
+                # told apart from a name, and they do not mean the same thing to
+                # a meal plan.
+                is_plannable=food.is_plannable if food else True,
                 quantity_grams=item.quantity_grams,
                 unit=item.unit,
                 purchased_at=item.purchased_at,

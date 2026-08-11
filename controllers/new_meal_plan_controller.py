@@ -16,7 +16,6 @@ from models.user_model import UserModel
 from models.user_metrics_model import UserMetricsModel
 from models.pantry_item_model import PantryItemModel
 
-from schemas.calorie_schema import CalorieRead
 from schemas.meal_plan_schema import (
     MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse,
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse,
@@ -27,7 +26,7 @@ from schemas.food_schema import FoodRead
 
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
-from controllers.helpers.pantry_ledger import PantryLedger
+from controllers.helpers.pantry_ledger import PantryLedger, Recipes
 from models.food_feedback_model import FeedbackSignal
 from controllers.helpers.feedback_helpers import (
     diff_signals,
@@ -634,10 +633,18 @@ class MealPlanController:
                     detail="Daily calorie target seems unusually high. Please verify."
                 )
 
-            # Fetch and convert foods
+            # Fetch and convert foods. Base ingredients — flour, oil, dry rice —
+            # are foods so they can be bought and kept in a pantry, but nobody
+            # should be served 300 g of wheat flour as a staple.
             food_list = (
                 db.query(FoodModel)
-                .options(joinedload(FoodModel.calories))
+                .options(
+                    joinedload(FoodModel.calories),
+                    # Eager, because FoodRead declares `ingredients`: read off
+                    # each model lazily that would be a query per food.
+                    selectinload(FoodModel.ingredients),
+                )
+                .filter(FoodModel.is_plannable.is_(True))
                 .all()
             )
 
@@ -647,26 +654,12 @@ class MealPlanController:
                     detail="No foods available in the database."
                 )
 
-            food_read_list = [
-                FoodRead(
-                    food_id=food.id,
-                    name=food.name,
-                    calories=CalorieRead(
-                        calorie_id=food.calories.id,
-                        food_id=food.calories.food_id,
-                        total=food.calories.total,
-                        breakdown=food.calories.breakdown
-                    ),
-                    reference_portion_grams=food.reference_portion_grams,
-                    role=food.role,
-                    dietary_tags=food.dietary_tags,
-                    allergens=food.allergens,
-                    suitable_for_conditions=food.suitable_for_conditions,
-                    image_url=food.image_url,
-                    macro_nutrient=food.macro_nutrient,
-                    meal_type=food.meal_type
-                ) for food in food_list
-            ]
+            # Read off the model rather than named field by field. The
+            # hand-written version had to be kept in step with the schema by
+            # hand and was not: `is_plannable` would have arrived as its
+            # default True, leaving the guard inside the generator unable to
+            # recognise an ingredient even when handed one.
+            food_read_list = [FoodRead.model_validate(food) for food in food_list]
 
             logger.info(f"Loaded {len(food_read_list)} foods for user {user_id}")
 
@@ -722,15 +715,39 @@ class MealPlanController:
                         ).dict()
                     )
 
-                stocked = {str(item.food_id) for item in pantry_items}
-                pantry_foods = [f for f in filtered_foods if str(f.food_id) in stocked]
+                # The recipes come off the whole catalogue, not the filtered
+                # pool: flour is an ingredient of mandazi whether or not flour
+                # is something the planner would ever serve, and the pool has
+                # every ingredient filtered out of it by definition.
+                ledger = PantryLedger.from_items(
+                    pantry_items, recipes=Recipes.from_foods(food_read_list)
+                )
+
+                # A pantry that holds flour, dry rice and raw beef is a full
+                # pantry, and the ledger can now see that it is: those make
+                # mandazi, pilau and ugali. What it cannot make is anything at
+                # all, and that is the only case worth its own answer.
+                if not ledger.usable_foods(filtered_foods):
+                    return JSONResponse(
+                        status_code=status.HTTP_200_OK,
+                        content=SuggestMealPlanResponse(
+                            status="warning",
+                            message=(
+                                "There is not enough in your stock to make a "
+                                "meal out of yet — not of any one thing, and "
+                                "not of anything you could cook. Add more of "
+                                "what you have, or generate a plan from the "
+                                "food library and shop for the rest."
+                            ),
+                            payload=[]
+                        ).dict()
+                    )
 
                 result = await MealPlanHelpers.generate_from_pantry(
-                    pantry_foods,
-                    PantryLedger.from_items(pantry_items),
+                    filtered_foods,
+                    ledger,
                     target_calories,
                     meal_plan_preferences.body_goal,
-                    library=filtered_foods,
                     weight_kg=weight_kg,
                     seed_parts=seed_parts,
                     standings=standings,

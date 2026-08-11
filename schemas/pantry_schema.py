@@ -36,6 +36,10 @@ class PantryItemRead(BaseModel):
     food_name: str
     image_url: Optional[str] = None
     role: Optional[str] = None
+    # False for a base ingredient. The pantry holds both now — a dish cooked
+    # ahead, and the flour the next batch will be made from — and only one of
+    # them is something a meal plan can serve.
+    is_plannable: bool = True
     quantity_grams: float
     unit: str
     purchased_at: Optional[datetime] = None
