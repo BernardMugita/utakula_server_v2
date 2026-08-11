@@ -29,3 +29,6 @@ test.rest
 # Local scratch: agent worktrees and manual backups
 .claude/
 backup/
+
+# Internal notes, not shipped with the code
+documentation/
