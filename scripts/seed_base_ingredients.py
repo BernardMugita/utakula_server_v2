@@ -130,6 +130,18 @@ INGREDIENTS = [
     ("Cardamom", "cardamom.png", "Carbohydrate", None, "BEVERAGE", 0, 0.0, 0.0, 0.0, 0.0),
     ("Cinnamon", "cinnamon.png", "Carbohydrate", None, "BREAKFAST", 0, 0.0, 0.0, 0.0, 0.0),
     ("Pilau Masala", "pilau-masala.png", "Carbohydrate", None, "SUPPER_OR_LUNCH", 0, 0.0, 0.0, 0.0, 0.0),
+
+    # ── Athlete-0 base ingredients ───────────────────────────────────────────
+    ("Rolled Oats", "rolled-oats.png", "Carbohydrate", "staple", "BREAKFAST", 389, 66.3, 16.9, 6.9, 10.6),
+    ("Skim Milk Powder", "skim-milk-powder.png", "Protein", "protein", "BEVERAGE", 362, 51.6, 36.2, 0.8, 0.0),
+    ("Skim Milk", "skim-milk.png", "Protein", "beverage", "BEVERAGE", 42, 5.0, 3.5, 0.2, 0.0),
+    ("Whole Milk", "whole-milk.png", "Fat", "beverage", "BEVERAGE", 61, 4.7, 3.2, 3.3, 0.0),
+    ("Coconut Water", "coconut-water.png", "Carbohydrate", "beverage", "BEVERAGE", 19, 3.7, 0.7, 0.2, 1.1),
+    ("Groundnuts (Roasted)", "groundnuts-roasted.png", "Protein", "protein", "BREAKFAST", 585, 16.1, 25.8, 49.2, 8.5),
+    ("Chia Seeds", "chia-seeds.png", "Fat", None, "BREAKFAST", 486, 42.1, 16.5, 30.7, 34.4),
+    ("Dried Dates", "dried-dates.png", "Carbohydrate", "fruit", "FRUIT", 282, 75.0, 2.5, 0.4, 8.0),
+    ("Sweet Potato (Boiled)", "sweet-potato-boiled.png", "Carbohydrate", "staple", "SUPPER_OR_LUNCH", 76, 17.7, 1.4, 0.1, 2.5),
+    ("Honey", "honey.png", "Carbohydrate", None, "BREAKFAST", 304, 82.4, 0.3, 0.0, 0.2),
 ]
 
 

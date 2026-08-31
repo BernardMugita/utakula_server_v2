@@ -4,6 +4,21 @@ class BodyGoal(str, Enum):
     WEIGHT_LOSS = "Weight Loss"
     MUSCLE_GAIN = "Muscle Gain"
     MAINTENANCE = "Maintenance"
+
+class TrainingFocus(str, Enum):
+    ENDURANCE = "endurance"
+    STRENGTH = "strength"
+    TEAM_SPORT = "team_sport"
+    GENERAL = "general"
+
+class BlendSlot(str, Enum):
+    PRE = "pre"
+    POST = "post"
+
+class SessionDuration(str, Enum):
+    SHORT = "short"      # under 45 min
+    NORMAL = "normal"    # 45–90 min
+    LONG = "long"        # over 90 min
     
 class DietaryRestriction(str, Enum):
     VEGAN = "vegan"

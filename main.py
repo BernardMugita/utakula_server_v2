@@ -14,6 +14,7 @@ from routes.payment_routes import router as payment_router
 from routes.subscription_routes import router as subscription_router
 from routes.support_routes import router as support_router
 from routes.pantry_routes import router as pantry_router
+from routes.athlete_routes import router as athlete_router
 from controllers.helpers.notification_scheduler import NotificationScheduler
 from utils.helper_utils import HelperUtils
 from connect import SessionLocal
@@ -103,3 +104,4 @@ app.include_router(payment_router)
 app.include_router(subscription_router)
 app.include_router(support_router)
 app.include_router(pantry_router)
+app.include_router(athlete_router)

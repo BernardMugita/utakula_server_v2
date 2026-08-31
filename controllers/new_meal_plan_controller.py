@@ -26,6 +26,7 @@ from schemas.food_schema import FoodRead
 
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
+from controllers.helpers.blend_ledger import kcal_logged_today
 from controllers.helpers.pantry_ledger import PantryLedger, Recipes
 from models.food_feedback_model import FeedbackSignal
 from controllers.helpers.feedback_helpers import (
@@ -631,6 +632,27 @@ class MealPlanController:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Daily calorie target seems unusually high. Please verify."
+                )
+
+            # ── Athlete-0 reconciliation ─────────────────────────────────────
+            # Blends are food. Left out of the target, a Muscle Gain athlete on
+            # 2,800 kcal drinking a 650 kcal recovery blend eats 3,450 and gains
+            # fat while the app congratulates them. Floored at BMR so the
+            # correction can never prescribe a starvation day.
+            blend_kcal_today = kcal_logged_today(db, user_id)
+
+            if blend_kcal_today > 0:
+                bmr_floor = 1200.0
+                if meal_plan_preferences.use_calculated_tdee and user_metrics:
+                    lbm = TDEECalculator.calculate_lean_body_mass(
+                        user_metrics.weight_kg, user_metrics.body_fat_percentage
+                    )
+                    bmr_floor = TDEECalculator.calculate_bmr_katch_mcardle(lbm)
+
+                target_calories = max(target_calories - blend_kcal_today, bmr_floor)
+                logger.info(
+                    f"Athlete-0 reconciliation: subtracted {blend_kcal_today:.0f} kcal "
+                    f"from logged blends. Adjusted meal plan target to {target_calories:.0f} kcal (BMR floor: {bmr_floor:.0f})"
                 )
 
             # Fetch and convert foods. Base ingredients — flour, oil, dry rice —

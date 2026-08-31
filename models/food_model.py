@@ -27,6 +27,12 @@ class FoodModel(Base):
     image_url: Mapped[str] = mapped_column(String(100), nullable=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
     macro_nutrient: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    # What this food is called locally, and what it is for. Both nullable: the
+    # library has neither today. Blends are the first foods whose names carry
+    # no meaning on sight — "Nguvu" tells an athlete nothing without them.
+    swahili_name: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     
     # Enum type for meal_type
     meal_type: Mapped[MealTypeEnum] = mapped_column(SqlEnum(MealTypeEnum), nullable=False)

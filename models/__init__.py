@@ -13,6 +13,8 @@ registry. `alembic/env.py` keeps its own list for metadata rather than relying
 on this one.
 """
 
+from .athlete_profile_model import AthleteProfileModel
+from .blend_log_model import BlendLogModel
 from .calorie_model import CalorieModel
 from .food_feedback_model import FoodFeedbackModel
 from .food_ingredient_model import FoodIngredientModel
@@ -30,6 +32,8 @@ from .user_metrics_model import UserMetricsModel
 from .user_model import UserModel
 
 __all__ = [
+    "AthleteProfileModel",
+    "BlendLogModel",
     "CalorieModel",
     "FoodFeedbackModel",
     "FoodIngredientModel",
