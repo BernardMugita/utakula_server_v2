@@ -14,10 +14,16 @@ from schemas.athlete_schema import (
     PrescribeBlendRequest,
     PrescribeBlendResponse,
 )
-from utils.auth_dependency import get_current_user, require_admin
+from controllers.helpers.feature_access import Feature
+from utils.auth_dependency import require_admin, require_feature
 
 router = APIRouter(prefix="/athlete", tags=["Athlete-0"])
 athlete_controller = AthleteController()
+
+# Athlete-0 is a paid feature. A lapsed subscriber keeps the reads, so they can
+# still see what they built, but loses every write.
+_read = require_feature(Feature.ATHLETE_ZERO, write=False)
+_write = require_feature(Feature.ATHLETE_ZERO)
 
 
 def get_db_connection():
@@ -31,7 +37,7 @@ def get_db_connection():
 @router.post("/profile/get", response_model=AthleteProfileResponse)
 async def get_profile(
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_read),
 ):
     """Retrieve current user's Athlete-0 profile."""
     return athlete_controller.get_profile(db, current_user)
@@ -41,7 +47,7 @@ async def get_profile(
 async def save_profile(
     request: AthleteProfileSaveRequest,
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_write),
 ):
     """Create or update Athlete-0 training focus and session preferences."""
     return athlete_controller.save_profile(db, request, current_user)
@@ -50,7 +56,7 @@ async def save_profile(
 @router.post("/blends/catalogue", response_model=BlendCatalogueResponse)
 async def get_catalogue(
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_read),
 ):
     """List all Athlete-0 blends, filtered by user allergens."""
     return athlete_controller.get_catalogue(db, current_user)
@@ -60,7 +66,7 @@ async def get_catalogue(
 async def prescribe_blend(
     request: PrescribeBlendRequest,
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_write),
 ):
     """Prescribe and scale a blend based on slot, training focus, body goal, weight, and pantry status."""
     return athlete_controller.prescribe_blend(db, request, current_user)
@@ -70,7 +76,7 @@ async def prescribe_blend(
 async def add_log(
     request: BlendLogAddRequest,
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_write),
 ):
     """Log a consumed blend and decrement pantry stock."""
     return athlete_controller.add_log(db, request, current_user)
@@ -79,7 +85,7 @@ async def add_log(
 @router.post("/log/list", response_model=BlendLogListResponse)
 async def list_logs(
     db: Session = Depends(get_db_connection),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_read),
 ):
     """List user's consumed blend logs."""
     return athlete_controller.list_logs(db, current_user)

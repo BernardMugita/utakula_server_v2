@@ -35,7 +35,10 @@ def seed_memberships():
                 "max_shuffles": 3,
                 "cultural_cuisines": ["Kenyan", "Ethiopian", "Ugandan"],
                 "no_ads": True,
-                "priority_support": False
+                "priority_support": False,
+                # Paid feature gates — see controllers/helpers/feature_access.py
+                "pantry": True,
+                "shopping_list": True,
             },
             is_active=True
         )
@@ -61,7 +64,12 @@ def seed_memberships():
                 "macro_tracking": True,
                 "progress_photos": True,
                 "early_access": True,
-                "recipe_export": True
+                "recipe_export": True,
+                # Paid feature gates — see controllers/helpers/feature_access.py
+                "pantry": True,
+                "shopping_list": True,
+                "athlete_zero": True,
+                "preparation_instructions": True,
             },
             is_active=True
         )

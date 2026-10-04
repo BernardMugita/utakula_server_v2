@@ -53,6 +53,10 @@ class SubscriptionStatusResponse(BaseModel):
     days_remaining: Optional[int] = None
     features_available: bool
     message: str
+    # Per paid feature: "full", "read_only" or "none". Keys are the
+    # feature_access.Feature values — pantry, shopping_list, athlete_zero,
+    # preparation_instructions.
+    features: dict[str, str] = {}
 
 class CreateSubscriptionResponse(BaseModel):
     status: str

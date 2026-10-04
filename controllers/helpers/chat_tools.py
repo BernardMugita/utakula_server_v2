@@ -34,6 +34,7 @@ from controllers.new_meal_plan_controller import MealPlanController
 from controllers.pantry_controller import PantryController
 from controllers.user_metrics_controller import UserMetricsController
 from controllers.helpers.chat_preparation import write_preparation_instructions
+from controllers.helpers.feature_access import Feature, access_for, is_allowed, locked_message
 from schemas.meal_plan_schema import FoodFeedbackRequest, MealPlanPreferences
 from schemas.pantry_schema import (
     PantryAddRequest,
@@ -497,6 +498,37 @@ TOOL_DISPATCH: dict[str, ToolFn] = {
 }
 
 
+# Paid tools, and whether calling one writes. The definitions above stay the same
+# for every user — filtering them per tier would change the cached prefix — so a
+# locked tool is refused at call time instead, with a message the model can
+# relay. Pantry-mode planning gates itself inside the planner.
+TOOL_FEATURES: dict[str, tuple[Feature, bool]] = {
+    "get_pantry": (Feature.PANTRY, False),
+    "add_pantry_items": (Feature.PANTRY, True),
+    "remove_pantry_item": (Feature.PANTRY, True),
+    "get_preparation_instructions": (Feature.PREPARATION_INSTRUCTIONS, True),
+}
+
+
+def _locked(ctx: ToolContext, name: str) -> Optional[ToolOutcome]:
+    """A refusal if this user's tier does not cover ``name``, else None."""
+    gate = TOOL_FEATURES.get(name)
+    if gate is None:
+        return None
+
+    feature, write = gate
+    access = access_for(ctx.db, ctx.current_user["user_id"], feature)
+    if is_allowed(access, write):
+        return None
+
+    message = locked_message(feature, access)
+    return ToolOutcome(
+        result={"ok": False, "locked": True, "message": message},
+        summary=message,
+        ok=False,
+    )
+
+
 async def run_tool(name: str, arguments: dict, ctx: ToolContext) -> ToolOutcome:
     """Execute one tool call, converting any failure into an answerable result.
 
@@ -513,6 +545,10 @@ async def run_tool(name: str, arguments: dict, ctx: ToolContext) -> ToolOutcome:
         )
 
     try:
+        refusal = _locked(ctx, name)
+        if refusal is not None:
+            return refusal
+
         outcome = fn(ctx, **arguments)
         return await outcome if inspect.isawaitable(outcome) else outcome
     except TypeError as exc:

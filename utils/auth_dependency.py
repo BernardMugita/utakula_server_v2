@@ -100,3 +100,31 @@ async def require_internal_key(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid internal key",
         )
+
+
+def require_feature(feature, write: bool = True):
+    """Guard a route behind a paid feature.
+
+    Reads (``write=False``) stay open to a lapsed subscriber whose tier included
+    the feature, so they can still see what they built; writes need a live
+    subscription. Either way a refusal is a 402 the app can turn into a paywall.
+    The rules themselves live in ``controllers.helpers.feature_access``.
+    """
+
+    async def dependency(current_user: dict = Depends(get_current_user)) -> dict:
+        # Imported here because ``connect`` opens a database connection at
+        # import time, and nothing else in this module needs one.
+        from connect import SessionLocal
+        from controllers.helpers.feature_access import ensure_access
+
+        db = SessionLocal()
+        try:
+            ensure_access(db, current_user["user_id"], feature, write=write)
+        finally:
+            db.close()
+        return current_user
+
+    # Exposed so a test can read each route's gate off the router.
+    dependency.feature = feature
+    dependency.write = write
+    return dependency

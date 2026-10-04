@@ -13,6 +13,7 @@ import pytest
 
 from controllers.helpers import chat_tools
 from controllers.helpers.chat_context import build_tools, system_message
+from controllers.helpers.feature_access import Access
 from controllers.helpers.chat_tools import (
     TOOL_DEFINITIONS,
     TOOL_DISPATCH,
@@ -29,7 +30,10 @@ def _system_text() -> str:
 
 
 @pytest.fixture
-def ctx():
+def ctx(monkeypatch):
+    # Paid tools look up the caller's tier first. These tests are about the
+    # adapters, so every feature is open; test_feature_access covers the gate.
+    monkeypatch.setattr(chat_tools, "access_for", lambda db, user_id, feature: Access.FULL)
     return ToolContext(db=None, current_user={"user_id": "u1"}, authorization="Bearer t")
 
 

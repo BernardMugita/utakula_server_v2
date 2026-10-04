@@ -28,6 +28,7 @@ from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from controllers.helpers.blend_ledger import kcal_logged_today
 from controllers.helpers.pantry_ledger import PantryLedger, Recipes
+from controllers.helpers.feature_access import Access, Feature, access_for, ensure_access
 from models.food_feedback_model import FeedbackSignal
 from controllers.helpers.feedback_helpers import (
     diff_signals,
@@ -719,6 +720,11 @@ class MealPlanController:
             # Both modes run the same pipeline; pantry mode restricts the
             # candidate pool to stock and tracks what it consumes.
             if meal_plan_preferences.mode == PlanSource.PANTRY:
+                # Planning from stock is a paid feature; planning from the
+                # library is not. The 402 passes through the HTTPException
+                # re-raise below.
+                ensure_access(db, user_id, Feature.PANTRY)
+
                 pantry_items = db.query(PantryItemModel).filter(
                     PantryItemModel.user_id == user_id,
                     PantryItemModel.quantity_grams > 0,
@@ -790,7 +796,14 @@ class MealPlanController:
                         "meals_total": result.meals_total,
                         "fully_covered": result.fully_covered,
                         "coverage_message": result.summary(),
-                        "shopping_list": result.shopping_list,
+                        # Only Plus and up, which today is everyone who got
+                        # past the pantry gate — but the flag is checked on its
+                        # own so a tier can carry one without the other.
+                        "shopping_list": (
+                            result.shopping_list
+                            if access_for(db, user_id, Feature.SHOPPING_LIST) == Access.FULL
+                            else []
+                        ),
                     }
                 }
 

@@ -10,6 +10,7 @@ from schemas.subscription_schema import (
     SubscriptionStatusCheck, SubscriptionStatusResponse,
     CreateSubscriptionResponse, RetrieveSubscriptionResponse, UpdateSubscriptionResponse, CancelSubscriptionResponse
 )
+from controllers.helpers.feature_access import access_summary
 from utils.enums import SubscriptionStatus
 from utils.helper_utils import HelperUtils
 
@@ -132,7 +133,8 @@ class SubscriptionController:
                     subscription_status=None,
                     days_remaining=None,
                     features_available=False,
-                    message="No subscription found. Please start your free trial."
+                    message="No subscription found. Please start your free trial.",
+                    features=access_summary(None),
                 )
             
             now = datetime.utcnow()
@@ -172,7 +174,8 @@ class SubscriptionController:
                 subscription_status=subscription.subscription_status,
                 days_remaining=days_remaining if days_remaining > 0 else 0,
                 features_available=features_available,
-                message=message
+                message=message,
+                features=access_summary(subscription),
             )
             
         except Exception as e:
