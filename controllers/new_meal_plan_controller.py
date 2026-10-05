@@ -723,7 +723,7 @@ class MealPlanController:
                 # Planning from stock is a paid feature; planning from the
                 # library is not. The 402 passes through the HTTPException
                 # re-raise below.
-                ensure_access(db, user_id, Feature.PANTRY)
+                ensure_access(db, user_id, Feature.PANTRY, role=payload.get('role'))
 
                 pantry_items = db.query(PantryItemModel).filter(
                     PantryItemModel.user_id == user_id,
@@ -801,7 +801,7 @@ class MealPlanController:
                         # own so a tier can carry one without the other.
                         "shopping_list": (
                             result.shopping_list
-                            if access_for(db, user_id, Feature.SHOPPING_LIST) == Access.FULL
+                            if access_for(db, user_id, Feature.SHOPPING_LIST, role=payload.get('role')) == Access.FULL
                             else []
                         ),
                     }

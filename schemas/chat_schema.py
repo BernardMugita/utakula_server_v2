@@ -46,6 +46,9 @@ class ChatActionRead(BaseModel):
     tool: str
     summary: str
     ok: bool = True
+    # Set when the tool was refused for the user's plan, to the feature it
+    # needs (feature_access.Feature value). The app renders an upgrade button.
+    locked_feature: Optional[str] = None
 
 
 class ChatTurnRead(BaseModel):

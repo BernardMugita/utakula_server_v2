@@ -1,438 +1,228 @@
+"""A user's plan: what they have, trying a tier, and stopping renewal.
+
+Every user starts on the free tier, which is simply having no subscription row.
+Paid time is only ever granted by a completed payment (see
+``controllers.helpers.billing``) or by the one free trial each user gets. There
+is deliberately no endpoint that changes a subscription's tier: an upgrade is a
+purchase, and goes through /payments/checkout.
+
+Every method acts on the caller's own subscription, resolved from their token.
+None takes a user or subscription id from the request body.
+"""
+
+import logging
 from datetime import datetime, timedelta
-from fastapi import HTTPException, status, Header
+
+from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from models.subscription_model import SubscriptionModel
-from models.membership_model import MembershipModel
-from schemas.subscription_schema import (
-    SubscriptionCreate, SubscriptionRead, SubscriptionUpgrade, SubscriptionCancel,
-    SubscriptionStatusCheck, SubscriptionStatusResponse,
-    CreateSubscriptionResponse, RetrieveSubscriptionResponse, UpdateSubscriptionResponse, CancelSubscriptionResponse
+from controllers.helpers.billing import TRIAL_DAYS, load_subscription, tier_of
+from controllers.helpers.feature_access import access_summary, is_admin
+from controllers.helpers.subscription_helpers import (
+    calculate_days_remaining,
+    get_subscription_message,
+    is_subscription_active,
+    should_show_payment_prompt,
 )
-from controllers.helpers.feature_access import access_summary
+from models.membership_model import MembershipModel
+from models.subscription_model import SubscriptionModel
+from schemas.subscription_schema import (
+    CancelSubscriptionResponse,
+    CreateSubscriptionResponse,
+    RetrieveSubscriptionResponse,
+    StartTrialRequest,
+    SubscriptionCancel,
+    SubscriptionRead,
+    SubscriptionStatusResponse,
+)
 from utils.enums import SubscriptionStatus
-from utils.helper_utils import HelperUtils
 
-utils = HelperUtils()
+logger = logging.getLogger(__name__)
+
+
+def _read(subscription: SubscriptionModel) -> SubscriptionRead:
+    read = SubscriptionRead.model_validate(subscription)
+    read.days_remaining = calculate_days_remaining(subscription)
+    return read
+
 
 class SubscriptionController:
-    def __init__(self) -> None:
-        pass
-    
-    def start_trial(self, subscription_data: SubscriptionCreate, db: Session, authorization: str = Header(...)):
-        """
-        Start free trial for user on signup.
-        This is called automatically when user creates account.
-        """
-        try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            payload = utils.validate_JWT(token)
-            
-            # Check if user already has a subscription
-            existing_subscription = db.query(SubscriptionModel).filter(
-                SubscriptionModel.user_id == str(subscription_data.user_id)
-            ).first()
-            
-            if existing_subscription:
-                return JSONResponse(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    content=CreateSubscriptionResponse(
-                        status="error",
-                        message="User already has a subscription",
-                        payload="Cannot start trial, subscription exists"
-                    ).dict()
-                )
-            
-            # Verify membership exists
-            membership = db.query(MembershipModel).filter(
-                MembershipModel.id == str(subscription_data.membership_id)
-            ).first()
-            
-            if not membership:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=CreateSubscriptionResponse(
-                        status="error",
-                        message="Membership not found",
-                        payload="The selected membership does not exist"
-                    ).dict()
-                )
-            
-            # Calculate trial dates
-            trial_start = datetime.utcnow()
-            trial_end = trial_start + timedelta(days=14)
-            
-            # Create subscription with trial
-            new_subscription = SubscriptionModel(
-                user_id=str(subscription_data.user_id),
-                membership_id=str(subscription_data.membership_id),
-                subscription_status=SubscriptionStatus.TRIAL,
-                trial_used=True,
-                trial_start_date=trial_start,
-                trial_end_date=trial_end,
-                subscription_start_date=trial_start,
-                subscription_end_date=trial_end,
-                auto_renew=True,
-                currency="KES"
+    def check_subscription_status(self, db: Session, current_user: dict) -> SubscriptionStatusResponse:
+        """The caller's tier, its state, and what each paid feature allows."""
+        subscription = load_subscription(db, current_user["user_id"])
+        role = current_user.get("role")
+
+        if subscription is None:
+            return SubscriptionStatusResponse(
+                has_active_subscription=False,
+                features_available=False,
+                message="You're on Utakula Free.",
+                tier="free",
+                trial_available=True,
+                is_admin=is_admin(role),
+                features=access_summary(None, role=role),
             )
-            
-            db.add(new_subscription)
-            db.commit()
-            db.refresh(new_subscription)
-            
-            # Add days_remaining for response
-            subscription_read = SubscriptionRead.from_orm(new_subscription)
-            subscription_read.days_remaining = 14
-            
-            return CreateSubscriptionResponse(
-                status="success",
-                message="Free trial started! You have 14 days of full access.",
-                payload=subscription_read
-            )
-            
-        except Exception as e:
-            db.rollback()
+
+        live = is_subscription_active(subscription)
+        membership = subscription.membership
+
+        return SubscriptionStatusResponse(
+            has_active_subscription=live,
+            subscription_status=subscription.subscription_status,
+            days_remaining=calculate_days_remaining(subscription),
+            features_available=live,
+            message=get_subscription_message(subscription) if live else "Your plan has ended. Renew to pick up where you left off.",
+            # A lapsed subscriber is back on free; the membership is still
+            # reported so the app can offer to renew that tier.
+            tier=tier_of(membership) if live else "free",
+            membership_id=str(membership.id) if membership else None,
+            membership_name=membership.membership_name if membership else None,
+            subscription_end_date=subscription.subscription_end_date,
+            auto_renew=subscription.auto_renew,
+            trial_available=not subscription.trial_used and not live,
+            show_payment_prompt=should_show_payment_prompt(subscription),
+            is_admin=is_admin(role),
+            features=access_summary(subscription, role=role),
+        )
+
+    def start_trial(self, request: StartTrialRequest, db: Session, current_user: dict):
+        """Fourteen days of a tier, once per user."""
+        user_id = str(current_user["user_id"])
+
+        membership = db.get(MembershipModel, str(request.membership_id))
+        if membership is None or not membership.is_active:
             return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status.HTTP_404_NOT_FOUND,
+                content=CreateSubscriptionResponse(
+                    status="error", message="That plan is not available.", payload=""
+                ).dict(),
+            )
+
+        subscription = load_subscription(db, user_id)
+        if subscription is not None and (subscription.trial_used or is_subscription_active(subscription)):
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
                 content=CreateSubscriptionResponse(
                     status="error",
-                    message="Error starting trial",
-                    payload=str(e)
-                ).dict()
+                    message="You've already used your free trial.",
+                    payload="",
+                ).dict(),
             )
-    
-    def check_subscription_status(self, db: Session, authorization: str = Header(...)):
-        """
-        Check user's current subscription status and feature access.
-        This is called on app launch and when accessing premium features.
-        """
-        try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            payload = utils.validate_JWT(token)
-            
-            subscription = db.query(SubscriptionModel).filter(
-                SubscriptionModel.user_id == str(payload['user_id'])
-            ).first()
-            
-            if not subscription:
-                return SubscriptionStatusResponse(
-                    has_active_subscription=False,
-                    subscription_status=None,
-                    days_remaining=None,
-                    features_available=False,
-                    message="No subscription found. Please start your free trial.",
-                    features=access_summary(None),
-                )
-            
-            now = datetime.utcnow()
-            days_remaining = (subscription.subscription_end_date - now).days
-            
-            # Determine feature access based on status
-            features_available = False
-            message = ""
-            
-            if subscription.subscription_status == SubscriptionStatus.TRIAL:
-                features_available = True
-                message = f"Trial active. {days_remaining} days remaining."
-            
-            elif subscription.subscription_status == SubscriptionStatus.ACTIVE:
-                features_available = True
-                message = f"Subscription active. {days_remaining} days remaining."
-            
-            elif subscription.subscription_status == SubscriptionStatus.GRACE_PERIOD:
-                features_available = True
-                message = f"Grace period active. Please update payment. {days_remaining} days remaining."
-            
-            elif subscription.subscription_status == SubscriptionStatus.EXPIRED:
-                features_available = False
-                message = "Subscription expired. Renew to restore access."
-            
-            elif subscription.subscription_status == SubscriptionStatus.CANCELLED:
-                # Check if still within paid period
-                if now <= subscription.subscription_end_date:
-                    features_available = True
-                    message = f"Subscription cancelled but active until {subscription.subscription_end_date.strftime('%Y-%m-%d')}."
-                else:
-                    features_available = False
-                    message = "Subscription ended. Renew to restore access."
-            
-            return SubscriptionStatusResponse(
-                has_active_subscription=True,
-                subscription_status=subscription.subscription_status,
-                days_remaining=days_remaining if days_remaining > 0 else 0,
-                features_available=features_available,
-                message=message,
-                features=access_summary(subscription),
-            )
-            
-        except Exception as e:
+
+        now = datetime.utcnow()
+        end = now + timedelta(days=TRIAL_DAYS)
+        if subscription is None:
+            subscription = SubscriptionModel(user_id=user_id)
+            db.add(subscription)
+
+        subscription.membership_id = str(membership.id)
+        subscription.subscription_status = SubscriptionStatus.TRIAL
+        subscription.trial_used = True
+        subscription.trial_start_date = now
+        subscription.trial_end_date = end
+        subscription.subscription_start_date = now
+        subscription.subscription_end_date = end
+        subscription.next_billing_date = None
+        subscription.auto_renew = False
+        subscription.currency = "KES"
+        db.commit()
+        db.refresh(subscription)
+
+        return CreateSubscriptionResponse(
+            status="success",
+            message=f"Your {TRIAL_DAYS}-day {membership.membership_name} trial has started.",
+            payload=_read(subscription),
+        )
+
+    def get_user_subscription(self, db: Session, current_user: dict):
+        subscription = load_subscription(db, current_user["user_id"])
+        if subscription is None:
             return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={
-                    "has_active_subscription": False,
-                    "subscription_status": None,
-                    "days_remaining": None,
-                    "features_available": False,
-                    "message": f"Error checking subscription: {str(e)}"
-                }
-            )
-    
-    def get_user_subscription(self, user_data: SubscriptionStatusCheck, db: Session, authorization: str = Header(...)):
-        """Get detailed subscription info for a user"""
-        try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            utils.validate_JWT(token)
-            
-            subscription = db.query(SubscriptionModel).filter(
-                SubscriptionModel.user_id == str(user_data.user_id)
-            ).first()
-            
-            if not subscription:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=RetrieveSubscriptionResponse(
-                        status="error",
-                        message="No subscription found",
-                        payload="User does not have a subscription"
-                    ).dict()
-                )
-            
-            # Calculate days remaining
-            now = datetime.utcnow()
-            days_remaining = (subscription.subscription_end_date - now).days
-            
-            subscription_read = SubscriptionRead.from_orm(subscription)
-            subscription_read.days_remaining = days_remaining if days_remaining > 0 else 0
-            
-            return RetrieveSubscriptionResponse(
-                status="success",
-                message="User subscription details",
-                payload=subscription_read
-            )
-            
-        except Exception as e:
-            return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status.HTTP_404_NOT_FOUND,
                 content=RetrieveSubscriptionResponse(
-                    status="error",
-                    message="Error retrieving subscription",
-                    payload=str(e)
-                ).dict()
+                    status="error", message="You're on Utakula Free.", payload=""
+                ).dict(),
             )
-    
-    def upgrade_subscription(self, upgrade_data: SubscriptionUpgrade, db: Session, authorization: str = Header(...)):
-        """Upgrade from PLUS to ELITE (or downgrade)"""
-        try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            utils.validate_JWT(token)
-            
-            subscription = db.query(SubscriptionModel).filter(
-                SubscriptionModel.id == str(upgrade_data.subscription_id)
-            ).first()
-            
-            if not subscription:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=UpdateSubscriptionResponse(
-                        status="error",
-                        message="Subscription not found",
-                        payload="The subscription does not exist"
-                    ).dict()
-                )
-            
-            # Verify new membership exists
-            new_membership = db.query(MembershipModel).filter(
-                MembershipModel.id == str(upgrade_data.new_membership_id)
-            ).first()
-            
-            if not new_membership:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=UpdateSubscriptionResponse(
-                        status="error",
-                        message="Membership not found",
-                        payload="The selected membership does not exist"
-                    ).dict()
-                )
-            
-            # Update membership
-            subscription.membership_id = str(upgrade_data.new_membership_id)
-            
-            db.commit()
-            db.refresh(subscription)
-            
-            # Calculate days remaining
-            now = datetime.utcnow()
-            days_remaining = (subscription.subscription_end_date - now).days
-            
-            subscription_read = SubscriptionRead.from_orm(subscription)
-            subscription_read.days_remaining = days_remaining if days_remaining > 0 else 0
-            
-            return UpdateSubscriptionResponse(
-                status="success",
-                message="Subscription updated successfully",
-                payload=subscription_read
-            )
-            
-        except Exception as e:
-            db.rollback()
+        return RetrieveSubscriptionResponse(
+            status="success", message="User subscription details", payload=_read(subscription)
+        )
+
+    def cancel_subscription(self, request: SubscriptionCancel, db: Session, current_user: dict):
+        """Stop renewal. Paid time already bought runs out as normal."""
+        subscription = load_subscription(db, current_user["user_id"])
+        if subscription is None or not is_subscription_active(subscription):
             return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content=UpdateSubscriptionResponse(
-                    status="error",
-                    message="Error upgrading subscription",
-                    payload=str(e)
-                ).dict()
-            )
-    
-    def cancel_subscription(self, cancel_data: SubscriptionCancel, db: Session, authorization: str = Header(...)):
-        """
-        Cancel subscription.
-        User keeps access until end of paid period.
-        """
-        try:
-            if not authorization.startswith("Bearer "):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Authorization header must start with 'Bearer '"
-                )
-            
-            token = authorization[7:]
-            utils.validate_JWT(token)
-            
-            subscription = db.query(SubscriptionModel).filter(
-                SubscriptionModel.id == str(cancel_data.subscription_id)
-            ).first()
-            
-            if not subscription:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=CancelSubscriptionResponse(
-                        status="error",
-                        message="Subscription not found",
-                        payload="The subscription does not exist"
-                    ).dict()
-                )
-            
-            # Update subscription
-            subscription.subscription_status = SubscriptionStatus.CANCELLED
-            subscription.cancelled_at = datetime.utcnow()
-            subscription.cancellation_reason = cancel_data.cancellation_reason
-            subscription.auto_renew = False
-            
-            db.commit()
-            db.refresh(subscription)
-            
-            # Calculate days remaining
-            now = datetime.utcnow()
-            days_remaining = (subscription.subscription_end_date - now).days
-            
-            subscription_read = SubscriptionRead.from_orm(subscription)
-            subscription_read.days_remaining = days_remaining if days_remaining > 0 else 0
-            
-            return CancelSubscriptionResponse(
-                status="success",
-                message=f"Subscription cancelled. You will retain access until {subscription.subscription_end_date.strftime('%Y-%m-%d')}.",
-                payload=subscription_read
-            )
-            
-        except Exception as e:
-            db.rollback()
-            return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status.HTTP_404_NOT_FOUND,
                 content=CancelSubscriptionResponse(
-                    status="error",
-                    message="Error cancelling subscription",
-                    payload=str(e)
-                ).dict()
+                    status="error", message="You don't have a plan to cancel.", payload=""
+                ).dict(),
             )
-    
+
+        subscription.subscription_status = SubscriptionStatus.CANCELLED
+        subscription.cancelled_at = datetime.utcnow()
+        subscription.cancellation_reason = request.cancellation_reason
+        subscription.auto_renew = False
+        db.commit()
+        db.refresh(subscription)
+
+        return CancelSubscriptionResponse(
+            status="success",
+            message=f"Cancelled. You keep your plan until {subscription.subscription_end_date.strftime('%d %B %Y')}.",
+            payload=_read(subscription),
+        )
+
     def process_subscription_expiry(self, db: Session):
-        """
-        Background job to check and update expired subscriptions.
-        Run this daily via cron job.
+        """Daily job: move ended subscriptions along.
+
+        Access is already cut off at the end date by is_subscription_active, so
+        this job is about statuses and the grace period, not about security —
+        a late run cannot leave anyone with time they did not pay for.
+
+        * A trial that ends becomes EXPIRED. Nothing was paid, so there is no
+          payment to give grace on.
+        * A paid period that ends with renewal on gets a 7-day grace period,
+          twice, then EXPIRED.
+        * A cancelled period that ends becomes EXPIRED.
         """
         try:
             now = datetime.utcnow()
-            
-            # Find subscriptions that have expired
-            expired_subscriptions = db.query(SubscriptionModel).filter(
+            ended = db.query(SubscriptionModel).filter(
                 SubscriptionModel.subscription_end_date <= now,
                 SubscriptionModel.subscription_status.in_([
                     SubscriptionStatus.TRIAL,
                     SubscriptionStatus.ACTIVE,
-                    SubscriptionStatus.GRACE_PERIOD
-                ])
+                    SubscriptionStatus.GRACE_PERIOD,
+                    SubscriptionStatus.CANCELLED,
+                ]),
             ).all()
-            
-            for subscription in expired_subscriptions:
-                if subscription.subscription_status == SubscriptionStatus.TRIAL:
-                    # Trial expired, start first grace period
-                    subscription.subscription_status = SubscriptionStatus.GRACE_PERIOD
-                    subscription.grace_period_start_date = now
-                    subscription.grace_period_end_date = now + timedelta(days=7)
-                    subscription.subscription_end_date = subscription.grace_period_end_date
-                    subscription.grace_periods_used = 1
-                
-                elif subscription.subscription_status == SubscriptionStatus.GRACE_PERIOD:
-                    if subscription.grace_periods_used < 2:
-                        # Start second grace period
-                        subscription.grace_period_start_date = now
-                        subscription.grace_period_end_date = now + timedelta(days=7)
-                        subscription.subscription_end_date = subscription.grace_period_end_date
-                        subscription.grace_periods_used = 2
-                    else:
-                        # Hard cutoff after second grace period
-                        subscription.subscription_status = SubscriptionStatus.EXPIRED
-                
-                elif subscription.subscription_status == SubscriptionStatus.ACTIVE:
-                    # Paid subscription expired, check if auto-renew
-                    if subscription.auto_renew:
-                        # Start grace period (payment failed or needs processing)
-                        subscription.subscription_status = SubscriptionStatus.GRACE_PERIOD
-                        subscription.grace_period_start_date = now
-                        subscription.grace_period_end_date = now + timedelta(days=7)
-                        subscription.subscription_end_date = subscription.grace_period_end_date
-                        subscription.grace_periods_used = 1
-                    else:
-                        # No auto-renew, expire immediately
-                        subscription.subscription_status = SubscriptionStatus.EXPIRED
-            
+
+            for subscription in ended:
+                current = subscription.subscription_status
+                if current in (SubscriptionStatus.TRIAL, SubscriptionStatus.CANCELLED):
+                    subscription.subscription_status = SubscriptionStatus.EXPIRED
+
+                elif current == SubscriptionStatus.ACTIVE and subscription.auto_renew:
+                    self._start_grace(subscription, now, number=1)
+
+                elif current == SubscriptionStatus.GRACE_PERIOD and subscription.grace_periods_used < 2:
+                    self._start_grace(subscription, now, number=2)
+
+                else:
+                    subscription.subscription_status = SubscriptionStatus.EXPIRED
+
             db.commit()
-            
-            return {
-                "status": "success",
-                "message": f"Processed {len(expired_subscriptions)} expired subscriptions"
-            }
-            
+            return {"status": "success", "message": f"Processed {len(ended)} ended subscriptions"}
+
         except Exception as e:
             db.rollback()
-            return {
-                "status": "error",
-                "message": f"Error processing expirations: {str(e)}"
-            }
+            logger.exception("Expiry job failed")
+            return {"status": "error", "message": f"Error processing expirations: {str(e)}"}
+
+    @staticmethod
+    def _start_grace(subscription: SubscriptionModel, now: datetime, number: int) -> None:
+        subscription.subscription_status = SubscriptionStatus.GRACE_PERIOD
+        subscription.grace_period_start_date = now
+        subscription.grace_period_end_date = now + timedelta(days=7)
+        subscription.subscription_end_date = subscription.grace_period_end_date
+        subscription.grace_periods_used = number

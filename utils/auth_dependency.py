@@ -114,8 +114,13 @@ def require_feature(feature, write: bool = True):
     async def dependency(current_user: dict = Depends(get_current_user)) -> dict:
         # Imported here because ``connect`` opens a database connection at
         # import time, and nothing else in this module needs one.
+        from controllers.helpers.feature_access import ensure_access, is_admin
+
+        # Admins skip the gate without a database round trip.
+        if is_admin(current_user.get("role")):
+            return current_user
+
         from connect import SessionLocal
-        from controllers.helpers.feature_access import ensure_access
 
         db = SessionLocal()
         try:

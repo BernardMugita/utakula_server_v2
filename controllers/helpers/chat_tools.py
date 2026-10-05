@@ -34,7 +34,7 @@ from controllers.new_meal_plan_controller import MealPlanController
 from controllers.pantry_controller import PantryController
 from controllers.user_metrics_controller import UserMetricsController
 from controllers.helpers.chat_preparation import write_preparation_instructions
-from controllers.helpers.feature_access import Feature, access_for, is_allowed, locked_message
+from controllers.helpers.feature_access import Feature, access_for, is_admin, is_allowed, locked_message
 from schemas.meal_plan_schema import FoodFeedbackRequest, MealPlanPreferences
 from schemas.pantry_schema import (
     PantryAddRequest,
@@ -80,6 +80,8 @@ class ToolOutcome:
     ok: bool = True
     pantry: Optional[list] = None
     meal_plan: Optional[dict] = None
+    # The feature_access.Feature value this call was refused for, if any.
+    locked_feature: Optional[str] = None
 
 
 ToolFn = Callable[..., Awaitable[ToolOutcome]]
@@ -517,6 +519,9 @@ def _locked(ctx: ToolContext, name: str) -> Optional[ToolOutcome]:
         return None
 
     feature, write = gate
+    if is_admin(ctx.current_user.get("role")):
+        return None
+
     access = access_for(ctx.db, ctx.current_user["user_id"], feature)
     if is_allowed(access, write):
         return None
@@ -526,6 +531,7 @@ def _locked(ctx: ToolContext, name: str) -> Optional[ToolOutcome]:
         result={"ok": False, "locked": True, "message": message},
         summary=message,
         ok=False,
+        locked_feature=feature.value,
     )
 
 

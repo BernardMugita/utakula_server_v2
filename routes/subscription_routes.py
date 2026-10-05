@@ -1,13 +1,13 @@
-from fastapi import APIRouter, Body, Depends, Header
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 from connect import SessionLocal
 
 from controllers.subscription_controller import SubscriptionController
-from utils.auth_dependency import require_internal_key
+from utils.auth_dependency import get_current_user, require_internal_key
 from schemas.subscription_schema import (
-    SubscriptionCreate, SubscriptionUpgrade, SubscriptionCancel, SubscriptionStatusCheck,
+    StartTrialRequest, SubscriptionCancel,
     SubscriptionStatusResponse, CreateSubscriptionResponse, RetrieveSubscriptionResponse,
-    UpdateSubscriptionResponse, CancelSubscriptionResponse
+    CancelSubscriptionResponse
 )
 
 router = APIRouter()
@@ -20,58 +20,51 @@ def get_db_connection():
     finally:
         db.close()
 
-@router.post("/subscriptions/start_trial", response_model=CreateSubscriptionResponse)
-async def start_trial(
-    subscription_data: SubscriptionCreate,
-    db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
-):
-    """
-    Start 14-day free trial for new user.
-    Called automatically on user signup.
-    """
-    return subscription_controller.start_trial(subscription_data, db, authorization)
+# There is no /subscriptions/upgrade. Changing tier is a purchase and goes
+# through /payments/checkout; the old endpoint switched any subscription to any
+# tier for free.
+
 
 @router.post("/subscriptions/check_status", response_model=SubscriptionStatusResponse)
 async def check_subscription_status(
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
+    """The caller's tier and what each paid feature allows.
+
+    Call on app launch, on resume, and after a payment completes.
     """
-    Check user's subscription status and feature access.
-    Call this on app launch and before accessing premium features.
-    """
-    return subscription_controller.check_subscription_status(db, authorization)
+    return subscription_controller.check_subscription_status(db, current_user)
+
+
+@router.post("/subscriptions/start_trial", response_model=CreateSubscriptionResponse)
+async def start_trial(
+    request: StartTrialRequest,
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
+):
+    """Start the caller's one free trial, of the tier they choose."""
+    return subscription_controller.start_trial(request, db, current_user)
+
 
 @router.post("/subscriptions/get_user_subscription", response_model=RetrieveSubscriptionResponse)
 async def get_user_subscription(
-    user_data: SubscriptionStatusCheck = Body(...),
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
-    """Get detailed subscription info for user"""
-    return subscription_controller.get_user_subscription(user_data, db, authorization)
+    """The caller's subscription in full."""
+    return subscription_controller.get_user_subscription(db, current_user)
 
-@router.post("/subscriptions/upgrade", response_model=UpdateSubscriptionResponse)
-async def upgrade_subscription(
-    upgrade_data: SubscriptionUpgrade,
-    db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
-):
-    """Upgrade or downgrade subscription tier"""
-    return subscription_controller.upgrade_subscription(upgrade_data, db, authorization)
 
 @router.post("/subscriptions/cancel", response_model=CancelSubscriptionResponse)
 async def cancel_subscription(
-    cancel_data: SubscriptionCancel,
+    request: SubscriptionCancel = Body(default=SubscriptionCancel()),
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
-    """
-    Cancel subscription.
-    User keeps access until end of current paid period.
-    """
-    return subscription_controller.cancel_subscription(cancel_data, db, authorization)
+    """Stop renewal. The caller keeps their plan until the end of the period."""
+    return subscription_controller.cancel_subscription(request, db, current_user)
+
 
 @router.post(
     "/subscriptions/process_expiry",

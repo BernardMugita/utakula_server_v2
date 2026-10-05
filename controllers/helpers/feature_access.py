@@ -16,6 +16,8 @@ Access comes in three strengths:
   cannot change it or log against it.
 * ``NONE`` — no subscription, or a tier that never included the feature.
 
+Admins get ``FULL`` on everything regardless — see ``is_admin``.
+
 Everything that gates a feature — the route dependency, the meal planner, the
 chat tools — asks this module, so there is one answer to "can they?".
 """
@@ -24,8 +26,9 @@ from enum import Enum
 from typing import Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
+from controllers.helpers.billing import load_subscription
 from controllers.helpers.subscription_helpers import is_subscription_active
 from models.subscription_model import SubscriptionModel
 
@@ -73,21 +76,27 @@ def access_to(subscription: Optional[SubscriptionModel], feature: Feature) -> Ac
     return Access.FULL if is_subscription_active(subscription) else Access.READ_ONLY
 
 
-def load_subscription(db: Session, user_id: str) -> Optional[SubscriptionModel]:
-    return (
-        db.query(SubscriptionModel)
-        .options(joinedload(SubscriptionModel.membership))
-        .filter(SubscriptionModel.user_id == str(user_id))
-        .first()
-    )
+def is_admin(role: Optional[str]) -> bool:
+    """Admins reach every paid feature, whatever their subscription says.
+
+    ``role`` is the claim from the caller's token — the same one require_admin
+    trusts — so this grants nothing the token does not already assert.
+    """
+    return role == "admin"
 
 
-def access_for(db: Session, user_id: str, feature: Feature) -> Access:
+def access_for(db: Session, user_id: str, feature: Feature, role: Optional[str] = None) -> Access:
+    if is_admin(role):
+        return Access.FULL
     return access_to(load_subscription(db, user_id), feature)
 
 
-def access_summary(subscription: Optional[SubscriptionModel]) -> dict[str, str]:
+def access_summary(
+    subscription: Optional[SubscriptionModel], role: Optional[str] = None
+) -> dict[str, str]:
     """Every feature's access level, for the app to draw locks before a tap."""
+    if is_admin(role):
+        return {feature.value: Access.FULL.value for feature in Feature}
     return {feature.value: access_to(subscription, feature).value for feature in Feature}
 
 
@@ -120,9 +129,15 @@ def feature_locked(feature: Feature, access: Access) -> HTTPException:
     )
 
 
-def ensure_access(db: Session, user_id: str, feature: Feature, write: bool = True) -> Access:
+def ensure_access(
+    db: Session,
+    user_id: str,
+    feature: Feature,
+    write: bool = True,
+    role: Optional[str] = None,
+) -> Access:
     """Raise the 402 unless the user may use ``feature`` this way."""
-    access = access_for(db, user_id, feature)
+    access = access_for(db, user_id, feature, role=role)
     if not is_allowed(access, write):
         raise feature_locked(feature, access)
     return access

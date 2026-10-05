@@ -155,6 +155,7 @@ class ChatController:
                                 tool=call.function.name,
                                 summary=outcome.summary,
                                 ok=outcome.ok,
+                                locked_feature=outcome.locked_feature,
                             )
                         )
                         if outcome.pantry is not None:

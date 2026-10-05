@@ -176,7 +176,7 @@ def test_athlete_routes_are_gated_and_admin_routes_are_not(stub_connect):
 def test_dependency_raises_402_on_a_write_while_lapsed(stub_connect, monkeypatch):
     from utils.auth_dependency import require_feature
 
-    monkeypatch.setattr(feature_access, "access_for", lambda db, uid, f: Access.READ_ONLY)
+    monkeypatch.setattr(feature_access, "access_for", lambda db, uid, f, role=None: Access.READ_ONLY)
     user = {"user_id": "u1"}
 
     read = require_feature(Feature.ATHLETE_ZERO, write=False)
@@ -246,3 +246,49 @@ def test_free_tools_never_check_the_tier(ctx, monkeypatch):
 
 def test_every_gated_tool_exists():
     assert set(chat_tools.TOOL_FEATURES) <= set(chat_tools.TOOL_DISPATCH)
+
+
+def test_locked_outcome_names_the_feature_for_the_app(ctx, monkeypatch):
+    _spy(monkeypatch, "get_preparation_instructions")
+    monkeypatch.setattr(chat_tools, "access_for", lambda db, uid, f: Access.NONE)
+
+    outcome = asyncio.run(run_tool("get_preparation_instructions", {"foods": ["ugali"]}, ctx))
+
+    assert outcome.locked_feature == "preparation_instructions"
+
+
+# ---------------------------------------------------------------------------
+# Admins
+# ---------------------------------------------------------------------------
+
+
+def test_admin_reaches_everything_without_a_subscription():
+    assert set(access_summary(None, role="admin").values()) == {"full"}
+    assert set(access_summary(None, role="user").values()) == {"none"}
+    # No database needed: the role decides before any lookup.
+    assert feature_access.access_for(None, "u1", Feature.ATHLETE_ZERO, role="admin") == Access.FULL
+
+
+def test_admin_passes_the_route_gate_without_a_database(monkeypatch):
+    from utils.auth_dependency import require_feature
+
+    def no_db():
+        raise AssertionError("an admin request opened a session")
+
+    module = types.ModuleType("connect")
+    module.SessionLocal = no_db
+    monkeypatch.setitem(sys.modules, "connect", module)
+
+    admin = {"user_id": "a1", "role": "admin"}
+    gate = require_feature(Feature.PREPARATION_INSTRUCTIONS)
+    assert asyncio.run(gate(current_user=admin)) is admin
+
+
+def test_admin_can_use_locked_chat_tools(monkeypatch):
+    calls = _spy(monkeypatch, "get_preparation_instructions")
+    monkeypatch.setattr(chat_tools, "access_for", lambda db, uid, f: Access.NONE)
+    admin_ctx = ToolContext(db=None, current_user={"user_id": "a1", "role": "admin"}, authorization="Bearer t")
+
+    outcome = asyncio.run(run_tool("get_preparation_instructions", {"foods": ["ugali"]}, admin_ctx))
+
+    assert outcome.ok is True and len(calls) == 1

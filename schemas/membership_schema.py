@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional, Dict, Union, List
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from utils.enums import MembershipType, BillingCycle
 
 class MembershipCreate(BaseModel):
@@ -23,7 +23,8 @@ class MembershipUpdate(BaseModel):
     is_active: Optional[bool] = None
 
 class MembershipRead(BaseModel):
-    membership_id: uuid.UUID
+    # The model attribute is `id`; the column, and the wire, say membership_id.
+    membership_id: uuid.UUID = Field(validation_alias=AliasChoices("membership_id", "id"))
     membership_type: MembershipType
     membership_name: str
     membership_description: Optional[str] = None

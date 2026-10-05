@@ -16,10 +16,12 @@ class PaymentHistoryModel(Base):
         name='payment_id'
     )
     
+    # Null until the payment completes. A free user has no subscription to pay
+    # into — the subscription is created by the payment, not before it.
     subscription_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey('subscriptions.subscription_id'),
-        nullable=False
+        nullable=True
     )
     
     user_id: Mapped[str] = mapped_column(
@@ -62,6 +64,14 @@ class PaymentHistoryModel(Base):
         comment="M-PESA transaction code, Stripe payment intent ID, etc."
     )
     
+    provider_request_id: Mapped[str] = mapped_column(
+        String(64),
+        nullable=True,
+        unique=True,
+        index=True,
+        comment="The provider's id for the attempt: M-PESA CheckoutRequestID. Never sent to the app."
+    )
+
     payment_date: Mapped[datetime] = mapped_column(
         DateTime,
         nullable=True,

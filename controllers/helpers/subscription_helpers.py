@@ -14,26 +14,28 @@ def calculate_days_remaining(subscription: SubscriptionModel) -> int:
     days_left = (subscription.subscription_end_date - now).days
     return max(0, days_left)
 
-def is_subscription_active(subscription: SubscriptionModel) -> bool:
-    """Check if subscription allows feature access"""
+def is_subscription_active(subscription: SubscriptionModel, now: datetime = None) -> bool:
+    """Check if subscription allows feature access.
+
+    The end date is checked as well as the status. The expiry job moves
+    statuses along once a day; between its runs a subscription whose period
+    ended an hour ago would otherwise still read as live.
+    """
     if not subscription:
         return False
-    
-    active_statuses = [
+
+    live_statuses = [
         SubscriptionStatus.TRIAL,
         SubscriptionStatus.ACTIVE,
-        SubscriptionStatus.GRACE_PERIOD
+        SubscriptionStatus.GRACE_PERIOD,
+        # Cancelled only stops renewal; the paid period runs out as normal.
+        SubscriptionStatus.CANCELLED,
     ]
-    
-    if subscription.subscription_status in active_statuses:
-        return True
-    
-    # Check cancelled subscriptions that are still within paid period
-    if subscription.subscription_status == SubscriptionStatus.CANCELLED:
-        now = datetime.utcnow()
-        return now <= subscription.subscription_end_date
-    
-    return False
+    if subscription.subscription_status not in live_statuses:
+        return False
+
+    now = now or datetime.utcnow()
+    return now <= subscription.subscription_end_date
 
 def get_subscription_message(subscription: SubscriptionModel) -> str:
     """Get user-friendly message about subscription status"""
