@@ -15,13 +15,16 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from controllers.blend_order_controller import BlendOrderController
-from controllers.helpers.blend_delivery import delivery_slot, describe
+from controllers.helpers import push
+from controllers.helpers.blend_delivery import delivery_slot, describe, statutory_holidays
 from controllers.helpers.blend_kit import pack_kit
 from controllers.helpers.blend_orders import confirm_order
 from controllers.payment_controller import PaymentController
 from models.athlete_profile_model import AthleteProfileModel
+from models.blend_notification_log_model import BlendNotificationLogModel
 from models.blend_order_model import BlendOrderModel
 from models.calorie_model import CalorieModel
+from models.delivery_holiday_model import DeliveryHolidayModel
 from models.food_ingredient_model import FoodIngredientModel
 from models.food_model import FoodModel, MealTypeEnum
 from models.membership_model import MembershipModel
@@ -33,6 +36,7 @@ from models.user_metrics_model import UserMetricsModel
 from models.user_model import UserModel
 from schemas.blend_order_schema import (
     AdminBlendOrderStatusRequest,
+    AdminHolidayRequest,
     AdminSetKitPriceRequest,
     BlendOrderCheckoutRequest,
     BlendOrderGet,
@@ -106,11 +110,32 @@ def test_kit_packs_shelf_stable_and_lists_perishables():
     assert kit.shake_ml == 345
 
 
-def test_card_warns_when_the_dose_outgrows_the_container():
-    kit = pack_kit("Nguvu", "pre", [ing("Rolled Oats", 60), ing("Whole Milk", 480, perishable=True)])
+@pytest.mark.parametrize("milk, container, label", [
+    (440, 500, "500 ml"),   # 500 ml exactly
+    (441, 1000, "1 litre"),
+    (940, 1000, "1 litre"),
+])
+def test_kit_gets_the_smallest_container_the_dose_fits(milk, container, label):
+    kit = pack_kit("Nguvu", "pre", [ing("Rolled Oats", 60), ing("Whole Milk", milk, perishable=True)])
+    assert kit.container_ml == container
     card = " ".join(kit.instructions)
-    assert "about 540 ml" in card
+    assert f"Utakula {label} container" in card
+    assert "more than the container holds" not in card
     assert "before you train" in card
+
+
+def test_card_warns_only_when_the_dose_outgrows_the_litre():
+    kit = pack_kit("Safari", "post", [ing("Rolled Oats", 60), ing("Whole Milk", 980, perishable=True)])
+    assert kit.container_ml == 1000
+    assert any("about 1040 ml" in line for line in kit.instructions)
+
+
+def test_ginger_ships_in_its_own_sachet():
+    ginger = {**ing("Ginger", 3, optional=True), "sealed_separately": True}
+    kit = pack_kit("Safari", "post", [ing("Dried Dates", 30), ginger])
+    assert kit.packed[1]["sealed_separately"] is True
+    assert "Ginger comes in its own sachet." in kit.instructions
+    assert any(line.startswith("Optional: Ginger") for line in kit.instructions)
 
 
 def test_card_mentions_optional_items_and_carries_warnings():
@@ -142,6 +167,7 @@ def db():
         FoodModel.__table__, CalorieModel.__table__, FoodIngredientModel.__table__,
         PantryItemModel.__table__, UserMetricsModel.__table__, AthleteProfileModel.__table__,
         BlendOrderModel.__table__, PaymentHistoryModel.__table__,
+        DeliveryHolidayModel.__table__, BlendNotificationLogModel.__table__,
     ])
     session = sessionmaker(bind=engine)()
     try:
@@ -187,6 +213,15 @@ def daraja(monkeypatch):
     monkeypatch.setattr(mpesa_client, "stk_query", fake.stk_query)
     monkeypatch.setattr(mpesa_client, "load_config", lambda: types.SimpleNamespace(callback_token=TOKEN))
     return fake
+
+
+@pytest.fixture(autouse=True)
+def pushes(monkeypatch):
+    """Every push the code under test sends, as (user_id, title, body)."""
+    sent = []
+    monkeypatch.setattr(push, "send_push",
+                        lambda db, uid, title, body, data=None: sent.append((uid, title, body)) or True)
+    return sent
 
 
 orders = BlendOrderController()
@@ -365,5 +400,147 @@ def test_the_kit_is_dosed_for_the_athlete_not_the_reference(db, kiini, daraja):
     assert order["scale"] == 1.5
     assert {i["name"]: i["grams"] for i in order["buy_fresh"]} == {"Banana": 150, "Whole Milk": 300}
     assert {i["name"]: i["grams"] for i in order["packed_items"]}["Rolled Oats"] == 52.5
-    # 350 g at 1.5x no longer fits the 500 ml container, and the card says so.
-    assert any("about 525 ml" in line for line in order["instructions"])
+    # 350 g at 1.5x no longer fits 500 ml, so it ships in the litre container.
+    assert order["container_ml"] == 1000
+    assert "Pour into your Utakula 1 litre container." in order["instructions"]
+
+
+# ---------------------------------------------------------------------------
+# Sundays and public holidays
+# ---------------------------------------------------------------------------
+
+
+def local(y, m, d, hh, mm=0):
+    """A Nairobi wall-clock time, as the naive UTC the code stores."""
+    return datetime(y, m, d, hh, mm) - timedelta(hours=3)
+
+
+def test_statutory_calendar():
+    days = statutory_holidays(2026)
+    assert days[date(2026, 4, 3)] == "Good Friday"
+    assert days[date(2026, 4, 6)] == "Easter Monday"
+    assert days[date(2026, 10, 10)] == "Mazingira Day"
+    # 26 Dec 2027 is a Sunday: observed on the Monday.
+    assert statutory_holidays(2027)[date(2027, 12, 27)] == "Utamaduni Day (observed)"
+
+
+@pytest.mark.parametrize("paid, day, reason", [
+    # Saturday morning: same day, Saturdays deliver.
+    (local(2026, 10, 17, 10), date(2026, 10, 17), None),
+    # Saturday afternoon: Sunday is skipped.
+    (local(2026, 10, 17, 13), date(2026, 10, 19), "No deliveries on Sunday 18 Oct."),
+    # Paid on a Sunday morning: same day would be Sunday.
+    (local(2026, 10, 18, 9), date(2026, 10, 19), "No deliveries on Sunday 18 Oct."),
+    # Friday afternoon before Mazingira Day (Sat 10 Oct): two days skipped.
+    (local(2026, 10, 9, 15), date(2026, 10, 12),
+     "No deliveries on Mazingira Day 10 Oct or Sunday 11 Oct."),
+    # Monday afternoon before Mashujaa Day (Tue 20 Oct).
+    (local(2026, 10, 19, 12), date(2026, 10, 21), "No deliveries on Mashujaa Day 20 Oct."),
+])
+def test_no_deliveries_on_sundays_or_holidays(paid, day, reason):
+    slot = delivery_slot(paid)
+    assert slot.day == day
+    assert slot.delay_reason == reason
+    assert slot.delayed is (reason is not None)
+
+
+def test_admin_holidays_close_a_day():
+    idd = {date(2026, 10, 14): "Idd-ul-Fitr"}
+    slot = delivery_slot(local(2026, 10, 13, 14), idd)
+    assert slot.day == date(2026, 10, 15)
+    assert slot.delay_reason == "No deliveries on Idd-ul-Fitr 14 Oct."
+
+
+def test_confirmation_records_the_delay(db, kiini, daraja):
+    place(db, kiini)
+    payment = db.query(PaymentHistoryModel).one()
+    order = confirm_order(db, payment, receipt="R1", now=local(2026, 10, 17, 13))
+    db.commit()
+    assert order.delivery_delay_reason == "No deliveries on Sunday 18 Oct."
+    _, body = get(db, order.id)
+    assert body["payload"]["delivery_delay_reason"] == "No deliveries on Sunday 18 Oct."
+    assert "No deliveries on Sunday 18 Oct." in body["message"]
+
+
+def test_adding_a_holiday_moves_orders_due_that_day_and_tells_the_customer(
+    db, kiini, daraja, pushes, monkeypatch
+):
+    import controllers.blend_order_controller as module
+    monkeypatch.setattr(module, "datetime", types.SimpleNamespace(utcnow=lambda: local(2026, 10, 12, 9)))
+    # Paid Tue 13 Oct morning: due the same day.
+    order_id = _paid_order(db, kiini, daraja, local(2026, 10, 13, 9), 1)
+    pushes.clear()
+
+    code, body = body_of(orders.admin_add_holiday(
+        db, AdminHolidayRequest(holiday_date=date(2026, 10, 13), name="Idd-ul-Fitr"), ADMIN))
+    assert code == 200 and body["payload"] == [order_id]
+
+    order = db.get(BlendOrderModel, order_id)
+    assert order.delivery_window_start == local(2026, 10, 14, 12)
+    assert order.delivery_delay_reason == "No deliveries on Idd-ul-Fitr 13 Oct."
+    assert len(pushes) == 1 and pushes[0][1] == "Delivery moved"
+
+    # Statutory days and Sundays are already closed.
+    code, _ = body_of(orders.admin_add_holiday(
+        db, AdminHolidayRequest(holiday_date=date(2026, 10, 18), name="Anything"), ADMIN))
+    assert code == 409
+
+
+# ---------------------------------------------------------------------------
+# Fulfilment notifications
+# ---------------------------------------------------------------------------
+
+
+def test_customer_is_told_once_when_payment_confirms(db, kiini, daraja, pushes):
+    _, body = place(db, kiini)
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1", amount=450), db)
+    # Safaricom retries callbacks; the second must not push again.
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1", amount=450), db)
+
+    assert len(pushes) == 1
+    user_id, title, text = pushes[0]
+    assert user_id == USER["user_id"] and title == "Kiini kit ordered"
+    assert "Have ready:" in text and "100 g Banana" in text and "200 g Whole Milk" in text
+
+
+def test_customer_is_told_when_payment_fails(db, kiini, daraja, pushes):
+    place(db, kiini)
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1", code=1032), db)
+    assert [p[1] for p in pushes] == ["Payment didn't go through"]
+    assert "Request cancelled by user" in pushes[0][2]
+
+
+def test_customer_hears_about_dispatch_delivery_and_cancellation(db, kiini, daraja, pushes):
+    first = _paid_order(db, kiini, daraja, local(2026, 10, 13, 9), 1)
+    second = _paid_order(db, kiini, daraja, local(2026, 10, 13, 9), 2)
+    pushes.clear()
+
+    def move(order_id, to, reason=None):
+        orders.admin_update_status(
+            db, AdminBlendOrderStatusRequest(order_id=order_id, status=to, reason=reason), ADMIN)
+
+    move(first, BlendOrderStatus.OUT_FOR_DELIVERY)
+    move(first, BlendOrderStatus.DELIVERED)
+    move(second, BlendOrderStatus.CANCELLED, reason="Out of oats")
+
+    assert [p[1] for p in pushes] == [
+        "Your Kiini kit is on its way", "Kiini kit delivered", "Order cancelled",
+    ]
+    assert "Have ready" in pushes[0][2]
+    assert "Out of oats" in pushes[2][2] and "KES 450" in pushes[2][2]
+
+
+def test_a_failed_push_does_not_fail_the_payment(db, kiini, daraja, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("FCM down")
+    import firebase_admin.messaging as messaging
+    monkeypatch.undo()  # drop the recording stub; use the real sender
+    monkeypatch.setattr(messaging, "send", boom)
+    monkeypatch.setattr(mpesa_client, "stk_push", daraja.stk_push)
+    monkeypatch.setattr(mpesa_client, "load_config", lambda: types.SimpleNamespace(callback_token=TOKEN))
+    db.add(UserModel(id=USER["user_id"], username="a", email="a@x.ke", device_token="tok"))
+    db.commit()
+
+    _, body = place(db, kiini)
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1", amount=450), db)
+    assert db.get(BlendOrderModel, body["payload"]["order_id"]).status == BlendOrderStatus.CONFIRMED

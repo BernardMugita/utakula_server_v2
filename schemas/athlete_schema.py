@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from typing import Annotated, Any, Dict, List, Optional
 
 from pydantic import BaseModel, BeforeValidator, Field
@@ -10,6 +10,7 @@ from utils.enums import (
     FoodAllergy,
     MedicalDietaryCondition,
     SessionDuration,
+    TrainingDay,
     TrainingFocus,
 )
 
@@ -57,6 +58,13 @@ class AthleteProfileSaveRequest(BaseModel):
     allergies: List[FoodAllergy] = Field(default_factory=list)
     medical_conditions: List[MedicalDietaryCondition] = Field(default_factory=list)
     dietary_restrictions: List[DietaryRestriction] = Field(default_factory=list)
+    # When training usually starts, Nairobi time ("18:30"). Blend reminders
+    # are timed off it; leave unset for none.
+    training_time: Optional[time] = None
+    # Days the athlete trains. Empty: reminders run any day until the week's
+    # target is met.
+    training_days: List[TrainingDay] = Field(default_factory=list)
+    blend_reminders_enabled: bool = True
     is_active: bool = True
 
 
@@ -70,6 +78,9 @@ class AthleteProfilePayload(BaseModel):
     allergies: List[str]
     medical_conditions: List[str]
     dietary_restrictions: List[str]
+    training_time: Optional[str] = None
+    training_days: List[str] = []
+    blend_reminders_enabled: bool = True
     is_active: bool
 
 
@@ -193,3 +204,22 @@ class AdminCreateBlendRequest(BaseModel):
 
 class AdminDeleteBlendRequest(BaseModel):
     blend_food_id: str
+
+
+# --- Streak ---
+class BlendStreakPayload(BaseModel):
+    # Weeks in a row the target was met; this week counts once it is.
+    weeks: int
+    # Blend days a week needed: the profile's sessions_per_week, at most 7.
+    target: int
+    days_this_week: int
+    remaining: int
+    days_left: int
+    met_this_week: bool
+    at_risk: bool
+
+
+class BlendStreakResponse(BaseModel):
+    status: str
+    message: str
+    payload: Optional[BlendStreakPayload] = None

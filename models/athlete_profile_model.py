@@ -1,6 +1,7 @@
 import uuid
-from datetime import datetime
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, text
+from datetime import datetime, time
+from typing import Optional
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Time, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.models import Base
 
@@ -72,6 +73,18 @@ class AthleteProfileModel(Base):
         nullable=False,
         default=list,
         comment="DietaryRestriction values driving ingredient swaps"
+    )
+    # When the athlete usually starts training, Nairobi time. Blend reminders
+    # are timed off it; without it none are sent.
+    training_time: Mapped[Optional[time]] = mapped_column(Time, nullable=True)
+    # TrainingDay values. Empty means "any day": reminders then run every day
+    # until the week's target is met.
+    training_days: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    blend_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("1")
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean,

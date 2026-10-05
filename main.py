@@ -15,7 +15,9 @@ from routes.subscription_routes import router as subscription_router
 from routes.support_routes import router as support_router
 from routes.pantry_routes import router as pantry_router
 from routes.athlete_routes import router as athlete_router
-from controllers.helpers.notification_scheduler import NotificationScheduler
+from apscheduler.triggers.cron import CronTrigger
+from controllers.helpers.blend_reminders import blend_reminder_job
+from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
 from utils.helper_utils import HelperUtils
 from connect import SessionLocal
 import logging
@@ -76,6 +78,15 @@ async def lifespan(app: FastAPI):
         logger.error(f"❌ Error reloading notification schedules: {e}")
     finally:
         db.close()
+
+    # Athlete-0 blend and streak reminders: one sweep for everyone, rather
+    # than a job per user, so profile edits need no rescheduling.
+    notification_scheduler.scheduler.add_job(
+        blend_reminder_job,
+        trigger=CronTrigger(minute="*/5", timezone=TIMEZONE),
+        id="athlete_blend_reminders",
+        replace_existing=True,
+    )
     
     yield
     

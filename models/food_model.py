@@ -84,6 +84,16 @@ class FoodModel(Base):
         comment="True for fresh goods a blend kit cannot ship: the customer buys them"
     )
 
+    # Packed in its own sachet inside the kit rather than with the rest of the
+    # dose: fresh ginger, whose smell and moisture would get into the oats.
+    sealed_separately: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default="0",
+        default=False,
+        comment="Shipped in a kit, but in its own sachet"
+    )
+
     # What one blend kit costs, in whole KES. Only blends carry it; a blend
     # without one is listed but cannot be ordered.
     kit_price: Mapped[Optional[Decimal]] = mapped_column(

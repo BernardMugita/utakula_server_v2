@@ -20,7 +20,7 @@ is the one that would be prescribed, allergy swaps included.
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 from fastapi import status
@@ -28,14 +28,27 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from controllers.athlete_controller import AthleteController
-from controllers.helpers.blend_delivery import delivery_slot, describe, to_local
+from controllers.helpers.blend_delivery import (
+    closed_because,
+    delivery_slot,
+    describe,
+    describe_window,
+    slot_on,
+    statutory_holidays,
+    to_local,
+)
 from controllers.helpers.blend_kit import Kit, pack_kit
+from controllers.helpers.blend_notifications import notify_order
+from controllers.helpers.blend_orders import admin_holidays
 from controllers.payment_controller import QUERY_AFTER, PaymentController
 from models.blend_order_model import BlendOrderModel
+from models.delivery_holiday_model import DeliveryHolidayModel
 from models.food_model import FoodModel
 from models.payment_history_model import PaymentHistoryModel
 from schemas.blend_order_schema import (
     AdminBlendOrderStatusRequest,
+    AdminHolidayRequest,
+    AdminRemoveHolidayRequest,
     AdminSetKitPriceRequest,
     BlendOrderCheckoutRequest,
     BlendOrderGet,
@@ -120,6 +133,7 @@ class BlendOrderController:
                 return prepared
 
             blend, serving, kit = prepared.blend, prepared.serving, prepared.kit
+            slot = delivery_slot(datetime.utcnow(), admin_holidays(db))
             return {
                 "status": "success",
                 "message": f"Your {blend.name} kit.",
@@ -135,9 +149,14 @@ class BlendOrderController:
                     "instructions": kit.instructions,
                     "warnings": serving.warnings,
                     "shake_ml": kit.shake_ml,
+                    "container_ml": kit.container_ml,
                     "amount": float(blend.kit_price),
                     "currency": "KES",
-                    "delivery_estimate": describe(delivery_slot(datetime.utcnow())),
+                    "delivery_estimate": describe(slot),
+                    # Shown before paying, so a Saturday-afternoon order is not
+                    # a surprise on Monday.
+                    "delivery_delayed": slot.delayed,
+                    "delivery_delay_note": slot.delay_reason,
                 },
             }
         except Exception as e:
@@ -187,6 +206,7 @@ class BlendOrderController:
             buy_fresh=kit.buy_fresh,
             instructions=kit.instructions,
             warnings=list(serving.warnings),
+            container_ml=kit.container_ml,
             amount=amount,
             currency="KES",
             delivery_address=request.delivery_address.strip(),
@@ -322,6 +342,7 @@ class BlendOrderController:
                 order.cancellation_reason = request.reason
             order.status = request.status
             db.commit()
+            notify_order(db, order, order.status.value)
 
             message = f"Order moved to {order.status.value}."
             if order.status == BlendOrderStatus.CANCELLED:
@@ -363,6 +384,109 @@ class BlendOrderController:
             logger.error(f"Error in admin_set_price: {e}", exc_info=True)
             return _failure(str(e), status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    # ── Holidays ─────────────────────────────────────────────────────────────
+
+    def admin_list_holidays(self, db: Session, current_user: dict):
+        """Every no-delivery day in the next year: computed and admin-entered."""
+        today = to_local(datetime.utcnow()).date()
+        horizon = today + timedelta(days=365)
+        days = {
+            day: (name, "statutory")
+            for year in (today.year, today.year + 1)
+            for day, name in statutory_holidays(year).items()
+            if today <= day <= horizon
+        }
+        for day, name in admin_holidays(db).items():
+            if day >= today:
+                days[day] = (name, "admin")
+        return {
+            "status": "success",
+            "message": "Upcoming delivery holidays. Sundays are always closed.",
+            "payload": [
+                {"date": day.isoformat(), "name": name, "source": source}
+                for day, (name, source) in sorted(days.items())
+            ],
+        }
+
+    def admin_add_holiday(self, db: Session, request: AdminHolidayRequest, current_user: dict):
+        """Close a day to deliveries, and move every kit already due on it."""
+        try:
+            today = to_local(datetime.utcnow()).date()
+            if request.holiday_date < today:
+                return _failure("That date has passed.", status.HTTP_400_BAD_REQUEST)
+            already = closed_because(request.holiday_date, admin_holidays(db))
+            if already:
+                return _failure(
+                    f"{request.holiday_date:%a %d %b} is already closed ({already}).",
+                    status.HTTP_409_CONFLICT,
+                )
+
+            db.add(DeliveryHolidayModel(holiday_date=request.holiday_date, name=request.name.strip()))
+            db.flush()
+            moved = self._reschedule_from(db, request.holiday_date)
+            db.commit()
+
+            for order in moved:
+                notify_order(db, order, "rescheduled")
+            return {
+                "status": "success",
+                "message": f"No deliveries on {request.holiday_date:%a %d %b}. "
+                           f"{len(moved)} order(s) moved and their customers told.",
+                "payload": [order.id for order in moved],
+            }
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Error in admin_add_holiday: {e}", exc_info=True)
+            return _failure(str(e), status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def admin_remove_holiday(self, db: Session, request: AdminRemoveHolidayRequest, current_user: dict):
+        """Reopen an admin-entered day. Orders already moved off it stay moved."""
+        try:
+            row = (
+                db.query(DeliveryHolidayModel)
+                .filter(DeliveryHolidayModel.holiday_date == request.holiday_date)
+                .first()
+            )
+            if row is None:
+                return _failure(
+                    "No admin holiday on that date. Statutory holidays cannot be removed.",
+                    status.HTTP_404_NOT_FOUND,
+                )
+            db.delete(row)
+            db.commit()
+            return {"status": "success", "message": "Holiday removed.", "payload": None}
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Error in admin_remove_holiday: {e}", exc_info=True)
+            return _failure(str(e), status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @staticmethod
+    def _reschedule_from(db: Session, closed_day) -> list:
+        """Move confirmed orders due on ``closed_day`` to the next delivery day.
+
+        Orders already out for delivery are left alone: the van has them, and
+        what happens next is a call for whoever is driving it.
+        """
+        extra = admin_holidays(db)
+        due = slot_on(closed_day)  # the window it had, ignoring the new holiday
+        orders = (
+            db.query(BlendOrderModel)
+            .filter(
+                BlendOrderModel.status == BlendOrderStatus.CONFIRMED,
+                BlendOrderModel.delivery_window_start == due.starts_at,
+            )
+            .with_for_update()
+            .all()
+        )
+        slot = slot_on(closed_day, extra)
+        moved = []
+        for order in orders:
+            order.delivery_window_start = slot.starts_at
+            order.delivery_window_end = slot.ends_at
+            order.delivery_delay_reason = slot.delay_reason
+            moved.append(order)
+        return moved
+
     # ── Helpers ──────────────────────────────────────────────────────────────
 
     @staticmethod
@@ -394,7 +518,7 @@ class BlendOrderController:
 
         label = None
         if order.delivery_window_start is not None:
-            label = describe(delivery_slot(order.paid_at))
+            label = describe_window(order.delivery_window_start)
 
         return {
             "order_id": order.id,
@@ -409,6 +533,7 @@ class BlendOrderController:
             "buy_fresh": order.buy_fresh,
             "instructions": order.instructions,
             "warnings": order.warnings or [],
+            "container_ml": order.container_ml,
             "amount": float(order.amount),
             "currency": order.currency,
             "delivery_address": order.delivery_address,
@@ -417,6 +542,7 @@ class BlendOrderController:
             "delivery_window_start": local(order.delivery_window_start),
             "delivery_window_end": local(order.delivery_window_end),
             "delivery_label": label,
+            "delivery_delay_reason": order.delivery_delay_reason,
             "paid_at": local(order.paid_at),
             "dispatched_at": local(order.dispatched_at),
             "delivered_at": local(order.delivered_at),
@@ -441,7 +567,8 @@ class BlendOrderController:
         if order.status == BlendOrderStatus.PAYMENT_FAILED:
             return (payment.failure_reason if payment else None) or "The payment did not go through."
         if order.status == BlendOrderStatus.CONFIRMED:
-            return f"Paid. Your kit arrives {describe(delivery_slot(order.paid_at))}."
+            delay = f"{order.delivery_delay_reason} " if order.delivery_delay_reason else ""
+            return f"Paid. {delay}Your kit arrives {describe_window(order.delivery_window_start)}."
         if order.status == BlendOrderStatus.OUT_FOR_DELIVERY:
             return "Your kit is on its way."
         if order.status == BlendOrderStatus.DELIVERED:

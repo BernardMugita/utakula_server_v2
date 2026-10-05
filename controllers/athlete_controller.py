@@ -1,14 +1,23 @@
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from controllers.helpers.blend_delivery import to_local
 from controllers.helpers.blend_dosing import BlendDosing, normalize_goal
+from controllers.helpers.blend_notifications import notify, streak_hit_message
+from controllers.helpers.blend_streak import (
+    StreakStatus,
+    streak_status,
+    week_key,
+    week_start,
+    weekly_target,
+)
 from controllers.helpers.blend_nutrition import (
     allergen_union,
     dominant_macro,
@@ -119,6 +128,11 @@ class AthleteController:
             "allergies": profile.allergies or [],
             "medical_conditions": profile.medical_conditions or [],
             "dietary_restrictions": profile.dietary_restrictions or [],
+            "training_time": (
+                profile.training_time.strftime("%H:%M") if profile.training_time else None
+            ),
+            "training_days": profile.training_days or [],
+            "blend_reminders_enabled": profile.blend_reminders_enabled,
             "is_active": profile.is_active,
         }
 
@@ -159,6 +173,9 @@ class AthleteController:
                 "allergies": [a.value for a in request.allergies],
                 "medical_conditions": [c.value for c in request.medical_conditions],
                 "dietary_restrictions": [r.value for r in request.dietary_restrictions],
+                "training_time": request.training_time,
+                "training_days": [d.value for d in request.training_days],
+                "blend_reminders_enabled": request.blend_reminders_enabled,
                 "is_active": request.is_active,
             }
 
@@ -398,6 +415,7 @@ class AthleteController:
                 "substituted": item.get("substituted", False),
                 "in_pantry": stock.get(food.id, 0.0) >= grams,
                 "perishable": bool(food.is_perishable),
+                "sealed_separately": bool(food.sealed_separately),
             }
             for item, (food, grams) in zip(adjusted, served)
         ]
@@ -595,6 +613,7 @@ class AthleteController:
 
             self._spend_pantry(db, user_id, serving)
             db.commit()
+            self._celebrate_streak(db, user_id)
 
             return {
                 "status": "success",
@@ -644,6 +663,64 @@ class AthleteController:
             stock.quantity_grams = max(
                 0.0, stock.quantity_grams - wanted[stock.food_id]
             )
+
+    # ── Streak ───────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def streak(db: Session, user_id: str, now: Optional[datetime] = None) -> StreakStatus:
+        """The weekly streak as of ``now``. See helpers.blend_streak for the rules."""
+        today = to_local(now or datetime.utcnow()).date()
+        # The longest streak worth counting back through. Older logs cannot
+        # change today's answer unless every week since met its target, and two
+        # years of that is a streak that can afford to be capped.
+        since = datetime.combine(week_start(today) - timedelta(weeks=104), datetime.min.time())
+        rows = (
+            db.query(BlendLogModel.consumed_at)
+            .filter(BlendLogModel.user_id == user_id, BlendLogModel.consumed_at >= since)
+            .all()
+        )
+        profile = (
+            db.query(AthleteProfileModel.sessions_per_week)
+            .filter(AthleteProfileModel.user_id == user_id)
+            .first()
+        )
+        target = weekly_target(profile.sessions_per_week if profile else None)
+        return streak_status((to_local(r.consumed_at).date() for r in rows), target, today)
+
+    def _celebrate_streak(self, db: Session, user_id: str) -> None:
+        """Push once the week's target is met. Once a week, however many logs follow."""
+        try:
+            status_now = self.streak(db, user_id)
+            if status_now.met_this_week:
+                notify(
+                    db, user_id, "streak_week",
+                    week_key(to_local(datetime.utcnow()).date()),
+                    streak_hit_message(status_now),
+                )
+        except Exception:
+            logger.warning("Streak push failed for %s", user_id, exc_info=True)
+
+    def get_streak(self, db: Session, current_user: dict):
+        try:
+            s = self.streak(db, current_user["user_id"])
+            return {
+                "status": "success",
+                "message": (
+                    f"{s.weeks}-week streak." if s.weeks else "No streak yet: hit this week's target to start one."
+                ),
+                "payload": {
+                    "weeks": s.weeks,
+                    "target": s.target,
+                    "days_this_week": s.days_this_week,
+                    "remaining": s.remaining,
+                    "days_left": s.days_left,
+                    "met_this_week": s.met_this_week,
+                    "at_risk": s.at_risk,
+                },
+            }
+        except Exception as e:
+            logger.error(f"Error in get_streak: {e}", exc_info=True)
+            return _failure(str(e))
 
     def list_logs(self, db: Session, current_user: dict):
         try:

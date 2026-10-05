@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import JSON, DateTime, Enum as SqlEnum, Float, ForeignKey, Numeric, String, Text, text
+from sqlalchemy import JSON, DateTime, Enum as SqlEnum, Float, ForeignKey, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.models import Base
@@ -61,6 +61,10 @@ class BlendOrderModel(Base):
         JSON, nullable=False, comment="Lines printed on the instruction card"
     )
     warnings: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    container_ml: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=500, server_default="500",
+        comment="Which branded container goes in the box: 500 or 1000"
+    )
 
     # ── Money ────────────────────────────────────────────────────────────
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
@@ -76,6 +80,10 @@ class BlendOrderModel(Base):
     # UTC, like every other timestamp in the schema.
     delivery_window_start: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     delivery_window_end: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    # Why the window is later than the cut-off alone would give: the Sunday or
+    # holiday that was skipped. Null when the kit arrives on time.
+    delivery_delay_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     dispatched_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)

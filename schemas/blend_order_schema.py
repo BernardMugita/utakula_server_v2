@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field
@@ -47,6 +47,7 @@ class KitItem(BaseModel):
     food_id: str
     grams: float
     optional: bool = False
+    sealed_separately: bool = False
 
 
 class BlendOrderQuote(BaseModel):
@@ -61,10 +62,14 @@ class BlendOrderQuote(BaseModel):
     instructions: List[str]
     warnings: List[str] = []
     shake_ml: int
+    container_ml: int
     amount: float
     currency: str = "KES"
     # If paid now. Fixed only once payment confirms.
     delivery_estimate: str
+    # True when a Sunday or holiday pushes the kit back; the note says which.
+    delivery_delayed: bool = False
+    delivery_delay_note: Optional[str] = None
 
 
 class BlendOrderPayment(BaseModel):
@@ -87,6 +92,7 @@ class BlendOrderRead(BaseModel):
     buy_fresh: List[KitItem]
     instructions: List[str]
     warnings: List[str] = []
+    container_ml: int
     amount: float
     currency: str
     delivery_address: str
@@ -96,6 +102,7 @@ class BlendOrderRead(BaseModel):
     delivery_window_start: Optional[datetime] = None
     delivery_window_end: Optional[datetime] = None
     delivery_label: Optional[str] = None
+    delivery_delay_reason: Optional[str] = None
     paid_at: Optional[datetime] = None
     dispatched_at: Optional[datetime] = None
     delivered_at: Optional[datetime] = None
@@ -120,3 +127,12 @@ class BlendOrderListResponse(BaseModel):
     status: str
     message: str
     payload: List[BlendOrderRead] = []
+
+
+class AdminHolidayRequest(BaseModel):
+    holiday_date: date
+    name: str = Field(min_length=2, max_length=60)
+
+
+class AdminRemoveHolidayRequest(BaseModel):
+    holiday_date: date

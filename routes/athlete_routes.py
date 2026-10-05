@@ -12,11 +12,14 @@ from schemas.athlete_schema import (
     BlendCatalogueResponse,
     BlendLogAddRequest,
     BlendLogListResponse,
+    BlendStreakResponse,
     PrescribeBlendRequest,
     PrescribeBlendResponse,
 )
 from schemas.blend_order_schema import (
     AdminBlendOrderStatusRequest,
+    AdminHolidayRequest,
+    AdminRemoveHolidayRequest,
     AdminSetKitPriceRequest,
     BlendOrderCheckoutRequest,
     BlendOrderGet,
@@ -101,6 +104,15 @@ async def list_logs(
 ):
     """List user's consumed blend logs."""
     return athlete_controller.list_logs(db, current_user)
+
+
+@router.post("/streak/get", response_model=BlendStreakResponse)
+async def get_streak(
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_read),
+):
+    """The caller's weekly blend streak and where this week stands."""
+    return athlete_controller.get_streak(db, current_user)
 
 
 @router.post("/admin/blends/create")
@@ -192,3 +204,32 @@ async def admin_set_kit_price(
 ):
     """Admin route: set what a kit of a blend costs, or take it off sale."""
     return blend_order_controller.admin_set_price(db, request, current_user)
+
+
+@router.post("/admin/holidays/list")
+async def admin_list_holidays(
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(require_admin),
+):
+    """Admin route: no-delivery days for the next year, statutory and admin-entered."""
+    return blend_order_controller.admin_list_holidays(db, current_user)
+
+
+@router.post("/admin/holidays/add")
+async def admin_add_holiday(
+    request: AdminHolidayRequest,
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(require_admin),
+):
+    """Admin route: close a day (an Idd, a gazetted holiday). Kits due that day move and customers are told."""
+    return blend_order_controller.admin_add_holiday(db, request, current_user)
+
+
+@router.post("/admin/holidays/remove")
+async def admin_remove_holiday(
+    request: AdminRemoveHolidayRequest,
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(require_admin),
+):
+    """Admin route: reopen an admin-entered holiday."""
+    return blend_order_controller.admin_remove_holiday(db, request, current_user)

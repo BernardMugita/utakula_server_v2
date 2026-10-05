@@ -31,7 +31,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from controllers.helpers.billing import complete_payment, fail_payment, load_subscription, tier_of
+from controllers.helpers.blend_notifications import notify_order
 from controllers.helpers.blend_orders import confirm_order, fail_order
+from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
 from models.payment_history_model import PaymentHistoryModel
 from schemas.payment_schema import (
@@ -309,6 +311,8 @@ class PaymentController:
             else:
                 fail_payment(payment, reason)
             db.commit()
+            if for_order:
+                self._notify_order(db, payment, "payment_failed")
             return
 
         if succeeded:
@@ -324,6 +328,17 @@ class PaymentController:
                 fail_payment(payment, reason)
             logger.info("Payment %s failed via %s: %s", payment.id, source, reason)
         db.commit()
+
+        # After the commit: a push is a courtesy, and the payment is settled
+        # whether or not it is delivered.
+        if for_order:
+            self._notify_order(db, payment, "confirmed" if succeeded else "payment_failed")
+
+    @staticmethod
+    def _notify_order(db: Session, payment: PaymentHistoryModel, event: str) -> None:
+        order = db.get(BlendOrderModel, payment.blend_order_id)
+        if order is not None:
+            notify_order(db, order, event, failure_reason=payment.failure_reason)
 
     # ------------------------------------------------------------------
     # History
