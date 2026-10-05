@@ -30,10 +30,19 @@ class PaymentHistoryModel(Base):
         nullable=False
     )
     
+    # A payment buys exactly one thing: a tier (membership_id) or a blend kit
+    # (blend_order_id). Settling reads which is set to decide what to grant.
     membership_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey('memberships.membership_id'),
-        nullable=False
+        nullable=True
+    )
+
+    blend_order_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey('blend_orders.blend_order_id'),
+        nullable=True,
+        index=True
     )
     
     payment_method: Mapped[PaymentMethod] = mapped_column(

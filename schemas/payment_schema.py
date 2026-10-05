@@ -11,7 +11,9 @@ class PaymentRead(BaseModel):
     payment_id: uuid.UUID = Field(validation_alias=AliasChoices("payment_id", "id"))
     subscription_id: Optional[uuid.UUID] = None
     user_id: uuid.UUID
-    membership_id: uuid.UUID
+    # One or the other: what the payment bought.
+    membership_id: Optional[uuid.UUID] = None
+    blend_order_id: Optional[uuid.UUID] = None
     payment_method: PaymentMethod
     payment_status: PaymentStatus
     amount: float
@@ -47,7 +49,7 @@ class PaymentAttemptRead(BaseModel):
     payment_status: PaymentStatus
     amount: float
     currency: str
-    membership_id: str
+    membership_id: Optional[str] = None
     membership_name: str
     tier: str
     receipt: Optional[str] = None

@@ -88,3 +88,11 @@ class PaymentStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     REFUNDED = "refunded"
+
+class BlendOrderStatus(str, Enum):
+    AWAITING_PAYMENT = "awaiting_payment"  # M-PESA prompt sent, not yet paid
+    PAYMENT_FAILED = "payment_failed"      # cancelled, wrong PIN, timed out
+    CONFIRMED = "confirmed"                # paid; queued for packing
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"                # by an admin, after payment

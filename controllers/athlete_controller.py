@@ -22,6 +22,7 @@ from controllers.helpers.blend_substitutions import (
 )
 from models.athlete_profile_model import AthleteProfileModel
 from models.blend_log_model import BlendLogModel
+from models.blend_order_model import BlendOrderModel
 from models.calorie_model import CalorieModel
 from models.food_ingredient_model import FoodIngredientModel
 from models.food_model import FoodModel, MealTypeEnum
@@ -396,6 +397,7 @@ class AthleteController:
                 "optional": item.get("optional", False),
                 "substituted": item.get("substituted", False),
                 "in_pantry": stock.get(food.id, 0.0) >= grams,
+                "perishable": bool(food.is_perishable),
             }
             for item, (food, grams) in zip(adjusted, served)
         ]
@@ -539,6 +541,9 @@ class AthleteController:
                         "allergens": blend.allergens or [],
                         "suitable_for_conditions": blend.suitable_for_conditions or [],
                         "requires_substitution": needs_swap,
+                        "kit_price": (
+                            float(blend.kit_price) if blend.kit_price is not None else None
+                        ),
                     }
                 )
 
@@ -728,6 +733,7 @@ class AthleteController:
                 allergens=allergen_union(food for food, _ in items),
                 dietary_tags=["vegetarian"],
                 suitable_for_conditions=[c.value for c in request.suitable_for_conditions],
+                kit_price=request.kit_price,
             )
             db.add(blend)
             db.flush()
@@ -789,6 +795,18 @@ class AthleteController:
                 return _failure(
                     f"{blend.name} has been logged {logged} time(s) and cannot be deleted. "
                     "Retire it from the catalogue instead.",
+                    status.HTTP_409_CONFLICT,
+                )
+
+            ordered = (
+                db.query(BlendOrderModel)
+                .filter(BlendOrderModel.blend_food_id == blend.id)
+                .count()
+            )
+            if ordered:
+                return _failure(
+                    f"{blend.name} has been ordered {ordered} time(s) and cannot be deleted. "
+                    "Take it off sale instead.",
                     status.HTTP_409_CONFLICT,
                 )
 

@@ -15,6 +15,7 @@ on this one.
 
 from .athlete_profile_model import AthleteProfileModel
 from .blend_log_model import BlendLogModel
+from .blend_order_model import BlendOrderModel
 from .calorie_model import CalorieModel
 from .food_feedback_model import FoodFeedbackModel
 from .food_ingredient_model import FoodIngredientModel
@@ -34,6 +35,7 @@ from .user_model import UserModel
 __all__ = [
     "AthleteProfileModel",
     "BlendLogModel",
+    "BlendOrderModel",
     "CalorieModel",
     "FoodFeedbackModel",
     "FoodIngredientModel",

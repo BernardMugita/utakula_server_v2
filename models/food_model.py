@@ -1,7 +1,8 @@
+from decimal import Decimal
 from typing import List, Optional, Union
 import uuid
 from enum import Enum
-from sqlalchemy import JSON, Boolean, String, Integer, Enum as SqlEnum
+from sqlalchemy import JSON, Boolean, String, Integer, Numeric, Enum as SqlEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.models import Base
 from utils.enums import FoodAllergy, DietaryRestriction, MedicalDietaryCondition
@@ -70,6 +71,25 @@ class FoodModel(Base):
         server_default="1",
         default=True,
         comment="False for base ingredients: shoppable and storable, never planned"
+    )
+
+    # Whether this food survives in a sealed sachet until the customer opens it.
+    # A blend kit packs everything that does and lists the rest — milk,
+    # bananas — for the customer to buy fresh.
+    is_perishable: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default="0",
+        default=False,
+        comment="True for fresh goods a blend kit cannot ship: the customer buys them"
+    )
+
+    # What one blend kit costs, in whole KES. Only blends carry it; a blend
+    # without one is listed but cannot be ordered.
+    kit_price: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(10, 2),
+        nullable=True,
+        comment="KES price of one delivered kit; null means not on sale"
     )
 
     # ARRAY columns for lists of enums - store as strings

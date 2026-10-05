@@ -93,6 +93,7 @@ class ScaledIngredientItem(BaseModel):
     optional: bool = False
     in_pantry: bool = False
     substituted: bool = False
+    perishable: bool = False
 
 
 class PrescribeBlendPayload(BaseModel):
@@ -129,6 +130,8 @@ class CatalogueBlendItem(BaseModel):
     # True when this athlete's restrictions change the recipe. The listed
     # calories are the recipe as authored; prescribing re-totals the swap.
     requires_substitution: bool = False
+    # KES for one delivered kit. Null: listed, but not on sale.
+    kit_price: Optional[float] = None
 
 
 class BlendCatalogueResponse(BaseModel):
@@ -184,6 +187,8 @@ class AdminCreateBlendRequest(BaseModel):
     image_url: str = "blend-default.png"
     suitable_for_conditions: List[MedicalDietaryCondition] = Field(default_factory=list)
     ingredients: List[AdminIngredientEdgeSpec] = Field(min_length=1)
+    # Leave unset to list the blend without selling kits of it yet.
+    kit_price: Optional[int] = Field(default=None, ge=1)
 
 
 class AdminDeleteBlendRequest(BaseModel):

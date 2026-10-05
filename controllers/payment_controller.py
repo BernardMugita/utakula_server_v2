@@ -1,4 +1,5 @@
-"""Paying for a tier with M-PESA.
+"""Paying with M-PESA: for a tier here, for a blend kit through
+BlendOrderController, which shares the prompt and settling below.
 
 The flow, from the app's side:
 
@@ -30,6 +31,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from controllers.helpers.billing import complete_payment, fail_payment, load_subscription, tier_of
+from controllers.helpers.blend_orders import confirm_order, fail_order
 from models.membership_model import MembershipModel
 from models.payment_history_model import PaymentHistoryModel
 from schemas.payment_schema import (
@@ -81,15 +83,7 @@ class PaymentController:
         except ValueError as exc:
             return _error(str(exc), status.HTTP_400_BAD_REQUEST)
 
-        recent = (
-            db.query(PaymentHistoryModel)
-            .filter(
-                PaymentHistoryModel.user_id == user_id,
-                PaymentHistoryModel.payment_status == PaymentStatus.PENDING,
-                PaymentHistoryModel.created_at >= datetime.utcnow() - PROMPT_COOLDOWN,
-            )
-            .first()
-        )
+        recent = self.pending_prompt(db, user_id)
         if recent is not None:
             return JSONResponse(
                 status_code=status.HTTP_409_CONFLICT,
@@ -115,12 +109,47 @@ class PaymentController:
         db.commit()
         db.refresh(payment)
 
+        push = await self.push_prompt(db, payment, phone, tier_of(membership).capitalize())
+        if isinstance(push, JSONResponse):
+            return push
+
+        return PaymentAttemptResponse(
+            status="success",
+            message=push.customer_message,
+            payload=self._attempt(db, payment),
+        )
+
+    # ------------------------------------------------------------------
+    # Shared by every checkout — a tier here, a blend kit in
+    # BlendOrderController.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def pending_prompt(db: Session, user_id: str) -> Optional[PaymentHistoryModel]:
+        """A prompt still on the user's phone, whatever it was paying for."""
+        return (
+            db.query(PaymentHistoryModel)
+            .filter(
+                PaymentHistoryModel.user_id == user_id,
+                PaymentHistoryModel.payment_status == PaymentStatus.PENDING,
+                PaymentHistoryModel.created_at >= datetime.utcnow() - PROMPT_COOLDOWN,
+            )
+            .first()
+        )
+
+    @staticmethod
+    async def push_prompt(db: Session, payment: PaymentHistoryModel, phone: str, description: str):
+        """Send the PIN prompt for a committed PENDING ``payment``.
+
+        Returns Daraja's push result, or the error response to send — in which
+        case the payment has already been failed and committed.
+        """
         try:
             push = await mpesa_client.stk_push(
                 phone=phone,
-                amount=amount,
+                amount=int(payment.amount),
                 account_reference="UTAKULA",
-                description=tier_of(membership).capitalize(),
+                description=description,
             )
         except MpesaNotConfigured as exc:
             logger.error("Checkout attempted without M-PESA configured: %s", exc)
@@ -140,12 +169,7 @@ class PaymentController:
             "merchant_request_id": push.merchant_request_id,
         }
         db.commit()
-
-        return PaymentAttemptResponse(
-            status="success",
-            message=push.customer_message,
-            payload=self._attempt(db, payment),
-        )
+        return push
 
     # ------------------------------------------------------------------
     # Status
@@ -161,7 +185,7 @@ class PaymentController:
             and payment.provider_request_id
             and datetime.utcnow() - payment.created_at >= QUERY_AFTER
         ):
-            await self._reconcile(db, payment)
+            await self.reconcile(db, payment)
 
         db.refresh(payment)
         return PaymentAttemptResponse(
@@ -170,7 +194,7 @@ class PaymentController:
             payload=self._attempt(db, payment),
         )
 
-    async def _reconcile(self, db: Session, payment: PaymentHistoryModel) -> None:
+    async def reconcile(self, db: Session, payment: PaymentHistoryModel) -> None:
         """Ask Daraja how a pending payment ended, and settle it if it has."""
         try:
             result = await mpesa_client.stk_query(payment.provider_request_id)
@@ -272,20 +296,32 @@ class PaymentController:
                 db.rollback()
             return
 
+        for_order = payment.blend_order_id is not None
+
         if succeeded and amount is not None and amount + 0.001 < float(payment.amount):
             logger.critical(
                 "M-PESA paid %s against payment %s of %s — refusing to grant",
                 amount, payment.id, payment.amount,
             )
-            fail_payment(payment, f"Paid {amount:g} but {float(payment.amount):g} was due")
+            reason = f"Paid {amount:g} but {float(payment.amount):g} was due"
+            if for_order:
+                fail_order(db, payment, reason)
+            else:
+                fail_payment(payment, reason)
             db.commit()
             return
 
         if succeeded:
-            complete_payment(db, payment, receipt=receipt)
+            if for_order:
+                confirm_order(db, payment, receipt=receipt)
+            else:
+                complete_payment(db, payment, receipt=receipt)
             logger.info("Payment %s completed via %s", payment.id, source)
         else:
-            fail_payment(payment, reason)
+            if for_order:
+                fail_order(db, payment, reason)
+            else:
+                fail_payment(payment, reason)
             logger.info("Payment %s failed via %s: %s", payment.id, source, reason)
         db.commit()
 
@@ -345,9 +381,9 @@ class PaymentController:
 
     @staticmethod
     def _attempt(db: Session, payment: PaymentHistoryModel) -> PaymentAttemptRead:
-        membership = db.get(MembershipModel, payment.membership_id)
+        membership = db.get(MembershipModel, payment.membership_id) if payment.membership_id else None
         end = None
-        if payment.payment_status == PaymentStatus.COMPLETED:
+        if membership is not None and payment.payment_status == PaymentStatus.COMPLETED:
             subscription = load_subscription(db, payment.user_id)
             end = subscription.subscription_end_date if subscription else None
 
@@ -356,7 +392,7 @@ class PaymentController:
             payment_status=payment.payment_status,
             amount=float(payment.amount),
             currency=payment.currency,
-            membership_id=str(payment.membership_id),
+            membership_id=str(payment.membership_id) if payment.membership_id else None,
             membership_name=membership.membership_name if membership else "",
             tier=tier_of(membership),
             receipt=payment.payment_reference,

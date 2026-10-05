@@ -168,6 +168,10 @@ def test_athlete_routes_are_gated_and_admin_routes_are_not(stub_connect):
         "/athlete/blends/prescribe": (Feature.ATHLETE_ZERO, True),
         "/athlete/log/add": (Feature.ATHLETE_ZERO, True),
         "/athlete/log/list": (Feature.ATHLETE_ZERO, False),
+        "/athlete/orders/quote": (Feature.ATHLETE_ZERO, True),
+        "/athlete/orders/checkout": (Feature.ATHLETE_ZERO, True),
+        "/athlete/orders/get": (Feature.ATHLETE_ZERO, False),
+        "/athlete/orders/list": (Feature.ATHLETE_ZERO, False),
     }
     admin_paths = {r.path for r in module.router.routes if "/admin/" in r.path}
     assert admin_paths and admin_paths.isdisjoint(gates)
