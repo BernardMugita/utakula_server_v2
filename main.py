@@ -6,7 +6,6 @@ from routes.user_metrics_routes import router as user_metrics_router
 from routes.food_routes import router as food_router
 from routes.calorie_routes import router as calorie_router
 from routes.meal_plan_routes import router as meal_plan_router
-from routes.invitation_routes import router as invitation_router
 from routes.chat_routes import router as chat_router
 from routes.notification_routes import router as notification_router
 from routes.membership_routes import router as membership_router
@@ -16,6 +15,7 @@ from routes.support_routes import router as support_router
 from routes.pantry_routes import router as pantry_router
 from routes.athlete_routes import router as athlete_router
 from routes.alert_routes import router as alert_router
+from routes.meal_plan_share_routes import router as meal_plan_share_router
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
@@ -109,7 +109,6 @@ app.include_router(food_router)
 app.include_router(calorie_router)
 app.include_router(meal_plan_router)
 app.include_router(notification_router)
-app.include_router(invitation_router)
 app.include_router(chat_router)
 app.include_router(membership_router)
 app.include_router(payment_router)
@@ -118,3 +117,4 @@ app.include_router(support_router)
 app.include_router(pantry_router)
 app.include_router(athlete_router)
 app.include_router(alert_router)
+app.include_router(meal_plan_share_router)

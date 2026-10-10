@@ -118,3 +118,17 @@ class AlertType(str, Enum):
     PLAN_UPDATED = "plan_updated"          # a plan you share in changed
     ACCESS_PAUSED = "access_paused"        # the owner's subscription lapsed
 
+
+
+class ShareStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    REVOKED = "revoked"    # the owner removed them
+    LEFT = "left"          # they removed themselves
+    EXPIRED = "expired"    # never answered
+
+
+class ShareRole(str, Enum):
+    VIEWER = "viewer"
+    EDITOR = "editor"      # the owner turns this on per member

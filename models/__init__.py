@@ -27,6 +27,7 @@ from .meal_plan_day_model import MealPlanDayModel
 from .meal_plan_food_item_model import MealPlanFoodItemModel
 from .meal_plan_meal_model import MealPlanMealModel
 from .meal_plan_model import MealPlanModel
+from .meal_plan_share_model import MealPlanShareModel
 from .membership_model import MembershipModel
 from .notification_model import NotificationModel
 from .pantry_item_model import PantryItemModel
@@ -50,6 +51,7 @@ __all__ = [
     "MealPlanFoodItemModel",
     "MealPlanMealModel",
     "MealPlanModel",
+    "MealPlanShareModel",
     "MembershipModel",
     "NotificationModel",
     "PantryItemModel",
