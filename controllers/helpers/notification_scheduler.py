@@ -1,9 +1,9 @@
 from apscheduler.schedulers.background import BackgroundScheduler, BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
+from controllers.helpers.plan_choice import reminder_plan
 from sqlalchemy.orm import Session
 from datetime import datetime, time as time_type
 from models.notification_model import NotificationModel
-from models.meal_plan_model import MealPlanModel
 from models.user_model import UserModel
 from controllers.helpers.notification_helpers import NotiticationHelpers
 import logging
@@ -143,10 +143,10 @@ class NotificationScheduler:
                 logger.error(f"❌ User {user_id} has no device token")
                 return {"success": False, "error": "No device token"}
             
-            # Get user's meal plan
-            existing_meal_plan = db.query(MealPlanModel).filter(
-                MealPlanModel.user_id == user_id
-            ).first()
+            # The plan they chose for reminders, else the one they have
+            # active, else their own — re-checked here, at send time, because
+            # a share can end between scheduling and the reminder firing.
+            existing_meal_plan = reminder_plan(db, user_id)
             
             if not existing_meal_plan:
                 logger.warning(f"⚠️ No meal plan found for user {user_id}")

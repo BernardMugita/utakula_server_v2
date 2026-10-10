@@ -20,6 +20,7 @@ from models.meal_plan_model import MealPlanModel
 from models.meal_plan_share_model import MealPlanShareModel
 from models.membership_model import MembershipModel
 from models.models import Base
+from models.notification_model import NotificationModel
 from models.subscription_model import SubscriptionModel
 from models.user_model import UserModel
 from schemas.meal_plan_share_schema import ShareInviteRequest, ShareRef, ShareRoleRequest
@@ -41,7 +42,7 @@ def db():
     Base.metadata.create_all(bind=engine, tables=[
         UserModel.__table__, MembershipModel.__table__, SubscriptionModel.__table__,
         MealPlanModel.__table__, MealPlanDayModel.__table__,
-        MealPlanShareModel.__table__, AlertModel.__table__,
+        MealPlanShareModel.__table__, AlertModel.__table__, NotificationModel.__table__,
     ])
     session = sessionmaker(bind=engine)()
     session.add(UserModel(id=OWNER["user_id"], username="owner", email="owner@x.ke"))
@@ -509,3 +510,91 @@ def test_the_owners_saves_reach_members_once_until_read(db, plan, planner, share
     assert len(alerts_for(db, "u-ann", "plan_updated")) == 2
     # The owner is never told about their own change.
     assert alerts_for(db, OWNER["user_id"], "plan_updated") == []
+
+
+# ---------------------------------------------------------------------------
+# The active plan, and the plan reminders read
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def choices(db):
+    from controllers.plan_choice_controller import PlanChoiceController
+
+    return PlanChoiceController()
+
+
+def choose(choices, db, user, what, meal_plan_id):
+    from schemas.plan_choice_schema import PlanChoiceRequest
+
+    method = choices.set_active if what == "active" else choices.set_reminder
+    return method(db, PlanChoiceRequest(meal_plan_id=meal_plan_id), user)
+
+
+@pytest.fixture
+def anns_plan(db):
+    mine = MealPlanModel(user_id="u-ann", members=[], meal_plan=[])
+    db.add(mine)
+    db.commit()
+    return mine
+
+
+def test_a_member_makes_the_shared_plan_active(db, plan, choices, shared, anns_plan):
+    choice = choose(choices, db, ANN, "active", plan.id).payload
+
+    assert (choice.own_meal_plan_id, choice.active_meal_plan_id) == (anns_plan.id, plan.id)
+    # Reminders follow until pointed elsewhere.
+    assert choice.reminder_meal_plan_id == plan.id
+    assert choice.reminders_follow_active is True
+
+
+def test_reminders_can_stay_on_the_members_own_plan(db, plan, choices, shared, anns_plan):
+    choose(choices, db, ANN, "active", plan.id)
+    choice = choose(choices, db, ANN, "reminder", anns_plan.id).payload
+
+    assert (choice.active_meal_plan_id, choice.reminder_meal_plan_id) == (plan.id, anns_plan.id)
+    assert choice.reminders_follow_active is False
+
+    from controllers.helpers.plan_choice import reminder_plan
+    assert reminder_plan(db, "u-ann").id == anns_plan.id
+
+
+def test_a_plan_that_is_not_shared_with_you_cannot_be_chosen(db, plan, choices, shared):
+    assert choose(choices, db, BEN, "active", plan.id).status_code == 404
+    assert choose(choices, db, BEN, "reminder", plan.id).status_code == 404
+
+
+def test_leaving_a_plan_takes_it_out_of_your_choices(db, plan, choices, shared, anns_plan):
+    from controllers.helpers.plan_choice import reminder_plan
+
+    choose(choices, db, ANN, "active", plan.id)
+    choose(choices, db, ANN, "reminder", plan.id)
+
+    controller.leave(db, ref(shared), ANN)
+
+    choice = choices.get_choice(db, ANN).payload
+    assert choice.active_meal_plan_id == anns_plan.id
+    assert choice.reminder_meal_plan_id == anns_plan.id
+    assert reminder_plan(db, "u-ann").id == anns_plan.id
+    assert db.get(UserModel, "u-ann").active_meal_plan_id is None
+
+
+def test_being_removed_does_the_same(db, plan, choices, shared, anns_plan):
+    choose(choices, db, ANN, "active", plan.id)
+    controller.remove_member(db, ref(shared), OWNER)
+    assert choices.get_choice(db, ANN).payload.active_meal_plan_id == anns_plan.id
+
+
+def test_a_stale_choice_falls_back_rather_than_to_nothing(db, plan, choices, shared, anns_plan):
+    """A share ended some way that did not clear the choice."""
+    choose(choices, db, ANN, "active", plan.id)
+    db.get(MealPlanShareModel, shared.id).status = "revoked"
+    db.commit()
+
+    assert choices.get_choice(db, ANN).payload.active_meal_plan_id == anns_plan.id
+
+
+def test_choosing_your_own_plan_is_stored_as_the_default(db, plan, choices, shared, anns_plan):
+    choose(choices, db, ANN, "active", plan.id)
+    choose(choices, db, ANN, "active", anns_plan.id)
+    assert db.get(UserModel, "u-ann").active_meal_plan_id is None

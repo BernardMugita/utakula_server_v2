@@ -23,5 +23,9 @@ class NotificationModel(Base):
     frequency_before_meals: Mapped[int] = mapped_column(nullable=False, default=1)    
     notification_for: Mapped[list[NotificationFor]] = mapped_column(JSON, nullable=False)
     scheduled_jobs: Mapped[list[ScheduledJob]] = mapped_column(JSON, nullable=True, default=[])    
+    # Which plan meal reminders read. Null follows the active plan.
+    reminder_meal_plan_id: Mapped[str] = mapped_column(
+        ForeignKey("meal_plan.meal_plan_id", ondelete="SET NULL"), nullable=True
+    )
     
     user = relationship("UserModel", back_populates="notifications")

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from controllers.helpers import alerts
 from controllers.helpers.billing import load_subscription
+from controllers.helpers.plan_choice import forget_plan
 from controllers.helpers.feature_access import (
     ELITE_MAX_SHARED_USERS,
     Access,
@@ -365,6 +366,7 @@ class MealPlanShareController:
         share.status = ShareStatus.REVOKED.value
         share.responded_at = datetime.utcnow()
         share.expires_at = None
+        forget_plan(db, member.id, plan.id)
         # A withdrawn invite should not stay answerable in their inbox.
         alerts.mark_acted(db, member.id, AlertType.PLAN_INVITE, share_id=share.id)
         sync_members(db, plan)
@@ -501,6 +503,7 @@ class MealPlanShareController:
 
         share.status = ShareStatus.LEFT.value
         share.responded_at = datetime.utcnow()
+        forget_plan(db, share.user_id, plan.id)
         sync_members(db, plan)
         db.commit()
 
