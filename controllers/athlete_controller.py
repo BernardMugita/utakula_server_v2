@@ -500,6 +500,10 @@ class AthleteController:
             "macros": serving.macros,
             "ingredients": serving.ingredients,
             "warnings": serving.warnings,
+            # So the app can offer the same blend as a delivered kit.
+            "kit_price": (
+                float(serving.blend.kit_price) if serving.blend.kit_price is not None else None
+            ),
         }
 
     def get_catalogue(self, db: Session, current_user: dict):

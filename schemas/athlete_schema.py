@@ -118,6 +118,7 @@ class PrescribeBlendPayload(BaseModel):
     macros: Dict[str, Any]
     ingredients: List[ScaledIngredientItem]
     warnings: List[str] = []
+    kit_price: Optional[float] = None
 
 
 class PrescribeBlendResponse(BaseModel):
