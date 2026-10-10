@@ -8,6 +8,7 @@ import uuid
 
 from models.calorie_model import CalorieModel
 from models.meal_plan_model import MealPlanModel
+from models.meal_plan_share_model import MealPlanShareModel
 from models.meal_plan_day_model import MealPlanDayModel
 from models.meal_plan_meal_model import MealPlanMealModel
 from models.meal_plan_food_item_model import MealPlanFoodItemModel
@@ -37,7 +38,7 @@ from controllers.helpers.feedback_helpers import (
     standings_for,
 )
 from controllers.helpers.tdee_calculator import TDEECalculator
-from utils.enums import BodyGoal
+from utils.enums import BodyGoal, ShareStatus
 
 utils = HelperUtils()
 
@@ -501,19 +502,18 @@ class MealPlanController:
                     detail="Invalid token: user_id not found in payload"
                 )
 
-            list_of_meal_plans = db.query(MealPlanModel).filter(
-                MealPlanModel.members.contains(user_id)
-            ).all()
-
-            if not list_of_meal_plans:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=FetchMemberPlansResponse(
-                        status="error",
-                        message="No meal plans found for this user!",
-                        payload="404"
-                    ).dict()
+            # Accepted shares, not the members JSON: a JSON "contains" on a
+            # list of ids matched substrings, and knew nothing of pending or
+            # departed members. No plans is an answer, not a 404.
+            list_of_meal_plans = (
+                db.query(MealPlanModel)
+                .join(MealPlanShareModel, MealPlanShareModel.meal_plan_id == MealPlanModel.id)
+                .filter(
+                    MealPlanShareModel.user_id == user_id,
+                    MealPlanShareModel.status == ShareStatus.ACCEPTED.value,
                 )
+                .all()
+            )
 
             response_payload = []
             for plan in list_of_meal_plans:

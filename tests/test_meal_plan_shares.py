@@ -22,7 +22,7 @@ from models.membership_model import MembershipModel
 from models.models import Base
 from models.subscription_model import SubscriptionModel
 from models.user_model import UserModel
-from schemas.meal_plan_share_schema import ShareInviteRequest
+from schemas.meal_plan_share_schema import ShareInviteRequest, ShareRef, ShareRoleRequest
 from utils.enums import BillingCycle, MembershipType, ShareStatus, SubscriptionStatus
 
 OWNER = {"user_id": "u-owner", "role": "user"}
@@ -185,7 +185,7 @@ def test_seats_count_pending_and_accepted_only():
     assert seats_taken(shares, now) == 2
 
 
-def test_the_route_is_gated_on_the_owners_feature(monkeypatch):
+def test_owner_routes_are_gated_and_member_routes_are_free(monkeypatch):
     import importlib
     import sys
     import types
@@ -195,9 +195,191 @@ def test_the_route_is_gated_on_the_owners_feature(monkeypatch):
     monkeypatch.setitem(sys.modules, "connect", stub)
     routes = importlib.import_module("routes.meal_plan_share_routes")
 
-    [route] = routes.router.routes
-    gates = [d.call for d in route.dependant.dependencies if hasattr(d.call, "feature")]
-    assert [(g.feature.value, g.write) for g in gates] == [("shared_meal_plans", True)]
+    gates = {}
+    for route in routes.router.routes:
+        found = [d.call for d in route.dependant.dependencies if hasattr(d.call, "feature")]
+        gates[route.path.rsplit("/", 1)[-1]] = (
+            (found[0].feature.value, found[0].write) if found else None
+        )
+
+    assert gates == {
+        "invite": ("shared_meal_plans", True),
+        "set_role": ("shared_meal_plans", True),
+        # A lapsed owner can still see and remove people, to get back in limit.
+        "members": ("shared_meal_plans", False),
+        "remove": ("shared_meal_plans", False),
+        # Being invited costs nothing.
+        "accept": None,
+        "decline": None,
+        "leave": None,
+        "shared_with_me": None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Answering, leaving, managing
+# ---------------------------------------------------------------------------
+
+ANN = {"user_id": "u-ann", "role": "user"}
+BEN = {"user_id": "u-ben", "role": "user"}
+
+
+def invited(db, plan, who="ann", limit=6):
+    if not db.query(SubscriptionModel).count():
+        subscribe(db, limit=limit)
+    invite(db, f"{who}@x.ke")
+    return db.query(MealPlanShareModel).filter_by(user_id=f"u-{who}").one()
+
+
+def ref(share):
+    return ShareRef(share_id=share.id)
+
+
+def alerts_for(db, user_id, kind):
+    return db.query(AlertModel).filter_by(user_id=user_id, alert_type=kind).all()
+
+
+def test_accepting_joins_the_plan_closes_the_invite_and_tells_the_owner(db, plan):
+    share = invited(db, plan)
+
+    response = controller.accept(db, ref(share), ANN)
+
+    assert response.payload.status == "accepted"
+    db.refresh(plan)
+    assert plan.members == ["u-ann"]
+    [invite_alert] = alerts_for(db, "u-ann", "plan_invite")
+    assert invite_alert.acted_at is not None
+    assert len(alerts_for(db, OWNER["user_id"], "invite_accepted")) == 1
+
+
+def test_only_the_invitee_can_answer(db, plan):
+    share = invited(db, plan)
+    assert controller.accept(db, ref(share), BEN).status_code == 404
+    assert controller.accept(db, ref(share), OWNER).status_code == 404
+
+
+def test_an_expired_invite_cannot_be_accepted(db, plan):
+    share = invited(db, plan)
+    share.expires_at = datetime.utcnow() - timedelta(seconds=1)
+    db.commit()
+
+    response = controller.accept(db, ref(share), ANN)
+    assert response.status_code == 409
+    assert alerts_for(db, "u-ann", "plan_invite")[0].acted_at is not None
+
+
+def test_declining_frees_the_seat_quietly(db, plan, monkeypatch):
+    pushed = []
+    monkeypatch.setattr(push, "send_push", lambda db, uid, *a, **k: pushed.append(uid) or True)
+    share = invited(db, plan, limit=1)
+    pushed.clear()
+
+    controller.decline(db, ref(share), ANN)
+
+    assert db.get(MealPlanShareModel, share.id).status == "declined"
+    assert len(alerts_for(db, OWNER["user_id"], "invite_declined")) == 1
+    assert pushed == []  # inbox only
+    assert outcomes(invite(db, "ben@x.ke")) == {"ben@x.ke": "invited"}
+
+
+def test_leaving_drops_them_from_members(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+
+    controller.leave(db, ref(share), ANN)
+
+    db.refresh(plan)
+    assert plan.members == []
+    assert len(alerts_for(db, OWNER["user_id"], "member_left")) == 1
+    assert controller.leave(db, ref(share), ANN).status_code == 409
+
+
+def test_the_owner_removes_a_member_and_they_are_told(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+
+    controller.remove_member(db, ref(share), OWNER)
+
+    db.refresh(plan)
+    assert plan.members == []
+    assert db.get(MealPlanShareModel, share.id).status == "revoked"
+    assert len(alerts_for(db, "u-ann", "member_removed")) == 1
+
+
+def test_withdrawing_an_invite_closes_it_in_their_inbox(db, plan):
+    share = invited(db, plan)
+    controller.remove_member(db, ref(share), OWNER)
+
+    assert alerts_for(db, "u-ann", "plan_invite")[0].acted_at is not None
+    assert alerts_for(db, "u-ann", "member_removed") == []
+    assert controller.accept(db, ref(share), ANN).status_code == 409
+
+
+def test_nobody_else_can_manage_the_owners_members(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+    assert controller.remove_member(db, ref(share), BEN).status_code == 404
+    assert controller.set_role(db, ShareRoleRequest(share_id=share.id, role="editor"), ANN).status_code == 404
+
+
+def test_members_list_shows_current_and_pending_only(db, plan):
+    ann = invited(db, plan)
+    controller.accept(db, ref(ann), ANN)
+    ben = invited(db, plan, "ben")
+    controller.decline(db, ref(ben), BEN)
+    invited(db, plan, "cat")
+
+    payload = controller.list_members(db, OWNER).payload
+    assert {(m.username, m.status) for m in payload.members} == {("ann", "accepted"), ("cat", "pending")}
+    assert (payload.seats_used, payload.seats_total, payload.paused) == (2, 6, False)
+
+
+def test_editing_is_switched_on_per_member(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+
+    response = controller.set_role(db, ShareRoleRequest(share_id=share.id, role="editor"), OWNER)
+    assert response.payload.role == "editor"
+
+
+def test_over_the_limit_the_plan_is_paused_and_editing_cannot_be_granted(db, plan):
+    """An Elite household after a move down to Plus."""
+    share = invited(db, plan, limit=6)
+    controller.accept(db, ref(share), ANN)
+    controller.accept(db, ref(invited(db, plan, "ben")), BEN)
+    db.query(MembershipModel).one().features = {"shared_meal_plans": True, "max_shared_users": 1}
+    db.commit()
+
+    assert controller.list_members(db, OWNER).payload.paused is True
+    response = controller.set_role(db, ShareRoleRequest(share_id=share.id, role="editor"), OWNER)
+    assert response.status_code == 409
+
+    # Removing someone is allowed, and brings them back within it.
+    controller.remove_member(db, ref(share), OWNER)
+    assert controller.list_members(db, OWNER).payload.paused is False
+
+
+def test_a_lapsed_owner_pauses_the_plan(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+    sub = db.query(SubscriptionModel).one()
+    sub.subscription_status = SubscriptionStatus.EXPIRED
+    sub.subscription_end_date = datetime.utcnow() - timedelta(days=1)
+    db.commit()
+
+    assert controller.list_members(db, OWNER).payload.paused is True
+
+
+def test_shared_with_me_lists_accepted_plans_with_what_i_can_do(db, plan):
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+    controller.set_role(db, ShareRoleRequest(share_id=share.id, role="editor"), OWNER)
+    invited(db, plan, "ben")  # pending, so not Ben's yet
+
+    hydrate = lambda db, plan: {"meal_plan": []}
+    [shared] = controller.shared_with_me(db, ANN, hydrate).payload
+    assert (shared.owner, shared.role, shared.can_edit, shared.paused) == ("owner", "editor", True, False)
+    assert controller.shared_with_me(db, BEN, hydrate).payload == []
 
 
 # ---------------------------------------------------------------------------

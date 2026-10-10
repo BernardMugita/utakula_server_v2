@@ -1,7 +1,11 @@
 from enum import Enum
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+from schemas.meal_plan_schema import DayMealPlan
+from utils.enums import ShareRole
 
 
 class InviteOutcome(str, Enum):
@@ -44,3 +48,66 @@ class ShareInviteResponse(BaseModel):
     status: str
     message: str
     payload: ShareInvitePayload | str
+
+
+class ShareRef(BaseModel):
+    """Names one share: an invite to answer, a member to manage."""
+
+    share_id: str
+
+
+class ShareRoleRequest(BaseModel):
+    share_id: str
+    role: ShareRole
+
+
+class ShareMember(BaseModel):
+    share_id: str
+    user_id: str
+    username: str
+    email: str
+    status: str
+    role: str
+    invited_at: datetime
+    expires_at: Optional[datetime] = None
+
+
+class PlanMembersPayload(BaseModel):
+    meal_plan_id: str
+    seats_used: int
+    seats_total: int
+    # Read-only for everyone but the owner's own edits: lapsed, or over the
+    # tier's limit.
+    paused: bool
+    members: list[ShareMember]
+
+
+class PlanMembersResponse(BaseModel):
+    status: str
+    message: str
+    payload: PlanMembersPayload | str
+
+
+class ShareChangeResponse(BaseModel):
+    status: str
+    message: str
+    payload: ShareMember | str
+
+
+class SharedPlan(BaseModel):
+    """A plan someone else owns, as one of its members sees it."""
+
+    share_id: str
+    meal_plan_id: str
+    owner_id: str
+    owner: str
+    role: str
+    can_edit: bool
+    paused: bool
+    meal_plan: list[DayMealPlan]
+
+
+class SharedPlansResponse(BaseModel):
+    status: str
+    message: str
+    payload: list[SharedPlan] | str

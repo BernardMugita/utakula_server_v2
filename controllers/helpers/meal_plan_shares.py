@@ -41,3 +41,20 @@ def seats_taken(shares: Iterable[MealPlanShareModel], now: Optional[datetime] = 
 
 def normalise_email(email: str) -> str:
     return (email or "").strip().lower()
+
+
+def accepted_member_ids(shares: Iterable[MealPlanShareModel]) -> list[str]:
+    """What the legacy ``meal_plan.members`` column should say."""
+    return sorted(str(s.user_id) for s in shares if s.status == ShareStatus.ACCEPTED.value)
+
+
+def is_paused(owner_can_share: bool, seats: int, limit: int) -> bool:
+    """Whether a plan's sharing is frozen to read-only.
+
+    Two ways in: the owner's subscription no longer covers sharing (lapsed,
+    or never did), or they hold more seats than their tier allows — an Elite
+    household after a move down to Plus. Members keep seeing the plan either
+    way; what stops is editing it and inviting to it, until the owner renews
+    or removes people.
+    """
+    return not owner_can_share or seats > limit
