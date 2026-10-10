@@ -29,7 +29,7 @@ def seed_memberships():
                 "unlimited_meal_planning": True,
                 "wearable_sync": True,
                 "shared_meal_plans": True,
-                "max_shared_users": 3,
+                "max_shared_users": 1,
                 "custom_templates": 3,
                 "shuffle_mealplans": True,
                 "max_shuffles": 3,
@@ -54,7 +54,7 @@ def seed_memberships():
                 "unlimited_meal_planning": True,
                 "wearable_sync": True,
                 "shared_meal_plans": True,
-                "max_shared_users": 5,
+                "max_shared_users": 6,
                 "custom_templates": "all",
                 "shuffle_mealplans": True,
                 "max_shuffles": 3,
@@ -70,6 +70,7 @@ def seed_memberships():
                 "shopping_list": True,
                 "athlete_zero": True,
                 "preparation_instructions": True,
+                "family_meal_plans": True,
             },
             is_active=True
         )

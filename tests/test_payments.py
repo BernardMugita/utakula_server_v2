@@ -64,13 +64,15 @@ def plans(db):
     plus = MembershipModel(
         membership_type=MembershipType.PLUS, membership_name="Utakula Plus",
         membership_price=600, billing_cycle=BillingCycle.MONTHLY,
-        features={"pantry": True, "shopping_list": True},
+        features={"pantry": True, "shopping_list": True,
+                  "shared_meal_plans": True, "max_shared_users": 1},
     )
     elite = MembershipModel(
         membership_type=MembershipType.ELITE, membership_name="Utakula Elite",
         membership_price=800, billing_cycle=BillingCycle.MONTHLY,
         features={"pantry": True, "shopping_list": True,
-                  "athlete_zero": True, "preparation_instructions": True},
+                  "athlete_zero": True, "preparation_instructions": True,
+                  "shared_meal_plans": True, "max_shared_users": 6, "family_meal_plans": True},
     )
     db.add_all([plus, elite])
     db.commit()

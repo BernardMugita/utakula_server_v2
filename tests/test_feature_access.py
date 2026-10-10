@@ -29,8 +29,13 @@ from controllers.helpers.feature_access import (
 )
 from utils.enums import SubscriptionStatus
 
-PLUS_FLAGS = {"pantry": True, "shopping_list": True, "no_ads": True}
-ELITE_FLAGS = {**PLUS_FLAGS, "athlete_zero": True, "preparation_instructions": True}
+PLUS_FLAGS = {"pantry": True, "shopping_list": True, "shared_meal_plans": True, "no_ads": True}
+ELITE_FLAGS = {
+    **PLUS_FLAGS,
+    "athlete_zero": True,
+    "preparation_instructions": True,
+    "family_meal_plans": True,
+}
 
 
 def subscription(flags, status=SubscriptionStatus.ACTIVE, ends_in_days=10):
@@ -112,17 +117,53 @@ def test_locked_error_names_the_tier_to_buy():
     assert feature_access.required_tier(Feature.PANTRY) == "plus"
 
 
-def test_migration_grants_what_the_code_expects():
-    """The migration inlines its flag lists; they must not drift from the code."""
-    path = next(Path("alembic/versions").glob("*_membership_feature_gates.py"))
-    spec = importlib.util.spec_from_file_location("feature_gates_migration", path)
+def _migration(suffix):
+    path = next(Path("alembic/versions").glob(f"*_{suffix}.py"))
+    spec = importlib.util.spec_from_file_location(suffix, path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
+    return migration
 
-    assert set(migration.PLUS) == {f.value for f in PLUS_FEATURES}
-    assert set(migration.ELITE) == {f.value for f in ELITE_FEATURES}
-    assert migration._flags_for("ELITE_ANNUALY") == migration.ELITE
-    assert migration._flags_for("PLUS_MONTHLY") == migration.PLUS
+
+def test_migrations_grant_what_the_code_expects():
+    """The migrations inline their flag lists; together they must match the code."""
+    gates = _migration("membership_feature_gates")
+    sharing = _migration("meal_plan_sharing_gates")
+
+    def flags(new):
+        return {key for key, value in new.items() if value is True}
+
+    assert set(gates.PLUS) | flags(sharing.NEW["PLUS"]) == {f.value for f in PLUS_FEATURES}
+    assert set(gates.ELITE) | flags(sharing.NEW["ELITE"]) == {f.value for f in ELITE_FEATURES}
+    assert gates._flags_for("ELITE_ANNUALY") == gates.ELITE
+    assert gates._flags_for("PLUS_MONTHLY") == gates.PLUS
+    assert sharing._tier("ELITE_ANNUALY") == "ELITE"
+    assert sharing.NEW["PLUS"]["max_shared_users"] == feature_access.PLUS_MAX_SHARED_USERS
+    assert sharing.NEW["ELITE"]["max_shared_users"] == feature_access.ELITE_MAX_SHARED_USERS
+
+
+def test_family_plans_are_elite_and_sharing_is_plus():
+    assert feature_access.required_tier(Feature.FAMILY_MEAL_PLAN) == "elite"
+    assert feature_access.required_tier(Feature.SHARED_MEAL_PLAN) == "plus"
+
+
+@pytest.mark.parametrize("flags, expected", [
+    ({"shared_meal_plans": True, "max_shared_users": 1}, 1),
+    ({"shared_meal_plans": True, "max_shared_users": 6}, 6),
+    # A limit without the flag shares with nobody.
+    ({"max_shared_users": 6}, 0),
+    ({"shared_meal_plans": True, "max_shared_users": "lots"}, 0),
+])
+def test_share_limit_comes_from_the_membership(flags, expected):
+    assert feature_access.max_shared_users(subscription(flags)) == expected
+
+
+def test_lapsed_owner_keeps_their_limit():
+    """Read-only, not reset: the number decides whether they are over it."""
+    sub = subscription({"shared_meal_plans": True, "max_shared_users": 6},
+                       SubscriptionStatus.EXPIRED, -1)
+    assert feature_access.max_shared_users(sub) == 6
+    assert feature_access.max_shared_users(None) == 0
 
 
 # ---------------------------------------------------------------------------

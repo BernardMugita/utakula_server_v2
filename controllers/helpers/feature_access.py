@@ -38,6 +38,8 @@ class Feature(str, Enum):
     SHOPPING_LIST = "shopping_list"
     ATHLETE_ZERO = "athlete_zero"
     PREPARATION_INSTRUCTIONS = "preparation_instructions"
+    SHARED_MEAL_PLAN = "shared_meal_plans"
+    FAMILY_MEAL_PLAN = "family_meal_plans"
 
 
 class Access(str, Enum):
@@ -48,14 +50,26 @@ class Access(str, Enum):
 
 # What each tier grants. The membership rows carry these as JSON flags; this is
 # the canonical list the seed script writes and the error messages quote.
-PLUS_FEATURES = (Feature.PANTRY, Feature.SHOPPING_LIST)
-ELITE_FEATURES = PLUS_FEATURES + (Feature.ATHLETE_ZERO, Feature.PREPARATION_INSTRUCTIONS)
+PLUS_FEATURES = (Feature.PANTRY, Feature.SHOPPING_LIST, Feature.SHARED_MEAL_PLAN)
+ELITE_FEATURES = PLUS_FEATURES + (
+    Feature.ATHLETE_ZERO,
+    Feature.PREPARATION_INSTRUCTIONS,
+    Feature.FAMILY_MEAL_PLAN,
+)
+
+# How many people a plan may be shared with, owner not counted. Plus is a
+# partner; Elite is a household. Stored on the membership as
+# ``max_shared_users`` so a tier can be retuned without a release.
+PLUS_MAX_SHARED_USERS = 1
+ELITE_MAX_SHARED_USERS = 6
 
 _FEATURE_NAMES = {
     Feature.PANTRY: "The pantry",
     Feature.SHOPPING_LIST: "The shopping list",
     Feature.ATHLETE_ZERO: "Athlete-0",
     Feature.PREPARATION_INSTRUCTIONS: "Preparation instructions",
+    Feature.SHARED_MEAL_PLAN: "Sharing a meal plan",
+    Feature.FAMILY_MEAL_PLAN: "Family meal plans",
 }
 
 
@@ -74,6 +88,24 @@ def access_to(subscription: Optional[SubscriptionModel], feature: Feature) -> Ac
         return Access.NONE
 
     return Access.FULL if is_subscription_active(subscription) else Access.READ_ONLY
+
+
+def max_shared_users(subscription: Optional[SubscriptionModel]) -> int:
+    """How many people this subscription may share a plan with.
+
+    Read off the membership whether or not the subscription is live: a lapsed
+    owner keeps their members, read-only, and needs the number to say whether
+    they are over it.
+    """
+    if subscription is None or subscription.membership is None:
+        return 0
+    features = subscription.membership.features or {}
+    if features.get(Feature.SHARED_MEAL_PLAN.value) is not True:
+        return 0
+    try:
+        return max(int(features.get("max_shared_users", 0)), 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def is_admin(role: Optional[str]) -> bool:
