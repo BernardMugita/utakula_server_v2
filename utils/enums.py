@@ -106,3 +106,15 @@ class TrainingDay(str, Enum):
     FRIDAY = "fri"
     SATURDAY = "sat"
     SUNDAY = "sun"
+
+
+class AlertType(str, Enum):
+    """What an in-app alert is about. The app picks its icon and action off it."""
+    PLAN_INVITE = "plan_invite"            # someone wants to share a plan with you
+    INVITE_ACCEPTED = "invite_accepted"    # to the owner
+    INVITE_DECLINED = "invite_declined"    # to the owner
+    MEMBER_LEFT = "member_left"            # to the owner
+    MEMBER_REMOVED = "member_removed"      # to the member the owner removed
+    PLAN_UPDATED = "plan_updated"          # a plan you share in changed
+    ACCESS_PAUSED = "access_paused"        # the owner's subscription lapsed
+

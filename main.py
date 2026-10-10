@@ -15,6 +15,7 @@ from routes.subscription_routes import router as subscription_router
 from routes.support_routes import router as support_router
 from routes.pantry_routes import router as pantry_router
 from routes.athlete_routes import router as athlete_router
+from routes.alert_routes import router as alert_router
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
@@ -116,3 +117,4 @@ app.include_router(subscription_router)
 app.include_router(support_router)
 app.include_router(pantry_router)
 app.include_router(athlete_router)
+app.include_router(alert_router)
