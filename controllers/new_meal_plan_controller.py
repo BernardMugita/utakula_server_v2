@@ -38,6 +38,7 @@ from controllers.helpers.feedback_helpers import (
     standings_for,
 )
 from controllers.helpers.tdee_calculator import TDEECalculator
+from controllers.meal_plan_share_controller import announce_plan_update, editable_plan_for
 from utils.enums import BodyGoal, ShareStatus
 
 utils = HelperUtils()
@@ -415,6 +416,22 @@ class MealPlanController:
                 MealPlanModel.user_id == payload['user_id']
             ).first()
 
+            # Someone else's plan: only as an editor of a share that is not
+            # paused. Naming one's own plan by id is the same as not naming it.
+            target_id = meal_plan_data.meal_plan_id
+            if target_id and (meal_plan_info is None or target_id != meal_plan_info.id):
+                meal_plan_info, refusal = editable_plan_for(db, payload['user_id'], target_id)
+                if refusal:
+                    code, reason = refusal
+                    return JSONResponse(
+                        status_code=code,
+                        content=UpdateMealPlanResponse(
+                            status="error",
+                            message=reason,
+                            payload=reason
+                        ).dict()
+                    )
+
             if not meal_plan_info:
                 return JSONResponse(
                     status_code=status.HTTP_404_NOT_FOUND,
@@ -461,6 +478,13 @@ class MealPlanController:
 
             db.commit()
             db.refresh(meal_plan_info)
+
+            # Best effort: the plan is saved whether or not anyone is told.
+            try:
+                announce_plan_update(db, meal_plan_info, payload['user_id'])
+            except Exception:
+                db.rollback()
+                logger.warning("Could not announce a plan update", exc_info=True)
 
             return {
                 "status": "success",

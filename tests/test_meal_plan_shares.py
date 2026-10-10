@@ -419,3 +419,93 @@ def test_migration_carries_real_members_over_as_accepted(tmp_path):
         ("p1", "ann", "owner", "accepted", "viewer"),
         ("p1", "ben", "owner", "accepted", "viewer"),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Editing a shared plan
+# ---------------------------------------------------------------------------
+
+
+def _week(kcal):
+    days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    return [
+        {"day": day, "meal_plan": {"breakfast": [], "lunch": [], "supper": []}, "total_calories": kcal}
+        for day in days
+    ]
+
+
+@pytest.fixture
+def planner(db):
+    from controllers.new_meal_plan_controller import MealPlanController
+    from models.food_feedback_model import FoodFeedbackModel
+    from models.meal_plan_food_item_model import MealPlanFoodItemModel
+    from models.meal_plan_meal_model import MealPlanMealModel
+
+    Base.metadata.create_all(bind=db.get_bind(), tables=[
+        MealPlanMealModel.__table__, MealPlanFoodItemModel.__table__, FoodFeedbackModel.__table__,
+    ])
+    return MealPlanController()
+
+
+def save(planner, db, user, kcal, meal_plan_id=None):
+    from schemas.meal_plan_schema import MealPlanUpdate
+    from utils.jwt_utils import create_access_token
+
+    token = create_access_token(user)
+    body = MealPlanUpdate(meal_plan=_week(kcal), meal_plan_id=meal_plan_id)
+    return planner.update_user_meal_plan(db, body, f"Bearer {token}")
+
+
+@pytest.fixture
+def shared(db, plan):
+    plan.meal_plan = _week(1800)
+    db.commit()
+    share = invited(db, plan)
+    controller.accept(db, ref(share), ANN)
+    return share
+
+
+def test_a_viewer_cannot_change_the_plan(db, plan, planner, shared):
+    response = save(planner, db, ANN, 2000, meal_plan_id=plan.id)
+    assert response.status_code == 403
+    db.refresh(plan)
+    assert plan.meal_plan[0]["total_calories"] == 1800
+
+
+def test_an_editor_changes_the_owners_plan_not_their_own(db, plan, planner, shared):
+    controller.set_role(db, ShareRoleRequest(share_id=shared.id, role="editor"), OWNER)
+
+    response = save(planner, db, ANN, 2000, meal_plan_id=plan.id)
+
+    assert response["status"] == "success"
+    db.refresh(plan)
+    assert plan.meal_plan[0]["total_calories"] == 2000
+    [update] = alerts_for(db, OWNER["user_id"], "plan_updated")
+    assert update.title == "ann changed your meal plan"
+
+
+def test_a_paused_plan_refuses_its_editors(db, plan, planner, shared):
+    controller.set_role(db, ShareRoleRequest(share_id=shared.id, role="editor"), OWNER)
+    db.query(MembershipModel).one().features = {"shared_meal_plans": True, "max_shared_users": 0}
+    db.commit()
+
+    assert save(planner, db, ANN, 2000, meal_plan_id=plan.id).status_code == 409
+
+
+def test_a_stranger_cannot_reach_a_plan_by_id(db, plan, planner, shared):
+    assert save(planner, db, BEN, 2000, meal_plan_id=plan.id).status_code == 404
+
+
+def test_the_owners_saves_reach_members_once_until_read(db, plan, planner, shared):
+    save(planner, db, OWNER, 1900)
+    save(planner, db, OWNER, 2000)
+
+    [update] = alerts_for(db, "u-ann", "plan_updated")
+    assert update.title == "owner updated their meal plan"
+
+    update.read_at = datetime.utcnow()
+    db.commit()
+    save(planner, db, OWNER, 2100)
+    assert len(alerts_for(db, "u-ann", "plan_updated")) == 2
+    # The owner is never told about their own change.
+    assert alerts_for(db, OWNER["user_id"], "plan_updated") == []

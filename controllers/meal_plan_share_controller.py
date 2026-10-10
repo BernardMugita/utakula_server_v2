@@ -95,6 +95,79 @@ def sync_members(db: Session, plan: MealPlanModel) -> None:
     plan.members = accepted_member_ids(shares)
 
 
+def editable_plan_for(db: Session, user_id: str, meal_plan_id: str):
+    """The shared plan ``user_id`` may change, or why not.
+
+    Returns ``(plan, None)`` or ``(None, (status_code, message))``. Only an
+    accepted editor of an unpaused plan gets the plan.
+    """
+    row = (
+        db.query(MealPlanShareModel, MealPlanModel)
+        .join(MealPlanModel, MealPlanModel.id == MealPlanShareModel.meal_plan_id)
+        .filter(
+            MealPlanShareModel.meal_plan_id == meal_plan_id,
+            MealPlanShareModel.user_id == user_id,
+            MealPlanShareModel.status == ShareStatus.ACCEPTED.value,
+        )
+        .first()
+    )
+    if row is None:
+        return None, (status.HTTP_404_NOT_FOUND, "That meal plan was not found.")
+    share, plan = row
+    if share.role != ShareRole.EDITOR.value:
+        return None, (
+            status.HTTP_403_FORBIDDEN,
+            "You can see this plan but not change it. Ask its owner to let you edit.",
+        )
+    if plan_is_paused(db, plan):
+        return None, (
+            status.HTTP_409_CONFLICT,
+            "Sharing on this plan is paused, so it is read-only for now.",
+        )
+    return plan, None
+
+
+def announce_plan_update(db: Session, plan: MealPlanModel, actor_id: str) -> int:
+    """Tell everyone else on the plan that it changed. Returns how many were told.
+
+    A plan saved five times in an evening is one piece of news: someone who
+    has not yet read the last update is not told again.
+    """
+    owner = db.get(UserModel, plan.user_id)
+    actor = db.get(UserModel, str(actor_id))
+    members = [
+        share.user_id
+        for share in db.query(MealPlanShareModel).filter(
+            MealPlanShareModel.meal_plan_id == plan.id,
+            MealPlanShareModel.status == ShareStatus.ACCEPTED.value,
+        )
+    ]
+    recipients = [uid for uid in [plan.user_id, *members] if str(uid) != str(actor_id)]
+
+    told = 0
+    for user_id in dict.fromkeys(str(uid) for uid in recipients):
+        unread = any(
+            alert.read_at is None and alert.data.get("meal_plan_id") == plan.id
+            for alert in alerts.open_alerts(db, user_id, AlertType.PLAN_UPDATED)
+        )
+        if unread:
+            continue
+        if str(actor_id) == str(plan.user_id):
+            title = f"{owner.username} updated their meal plan"
+        elif user_id == str(plan.user_id):
+            title = f"{actor.username} changed your meal plan"
+        else:
+            title = f"{actor.username} changed {owner.username}'s meal plan"
+        alerts.notify(
+            db, user_id, AlertType.PLAN_UPDATED,
+            title=title,
+            body="Open it to see this week's meals.",
+            data={"meal_plan_id": plan.id},
+        )
+        told += 1
+    return told
+
+
 def _member_view(share: MealPlanShareModel, user: UserModel) -> ShareMember:
     return ShareMember(
         share_id=share.id,

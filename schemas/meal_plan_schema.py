@@ -54,6 +54,9 @@ class MealPlanCreate(BaseModel):
 class MealPlanUpdate(BaseModel):
     """Schema for updating an existing meal plan"""
     meal_plan: list[DayMealPlan]
+    # Absent, or the caller's own plan: their plan. Someone else's: a plan
+    # shared with the caller, which they may change only as an editor.
+    meal_plan_id: Optional[str] = None
 
 
 class PlanSource(str, Enum):
