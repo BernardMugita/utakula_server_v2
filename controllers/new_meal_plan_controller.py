@@ -38,7 +38,12 @@ from controllers.helpers.feedback_helpers import (
     standings_for,
 )
 from controllers.helpers.tdee_calculator import TDEECalculator
-from controllers.meal_plan_share_controller import announce_plan_update, editable_plan_for
+from controllers.meal_plan_share_controller import (
+    announce_plan_update,
+    editable_plan_for,
+    shared_week,
+    sync_sharing,
+)
 from utils.enums import BodyGoal, ShareStatus
 
 utils = HelperUtils()
@@ -457,6 +462,10 @@ class MealPlanController:
                     ).dict()
                 )
 
+            # Before anything changes: if sharing has just paused, members keep
+            # the week as it stands now, not the one about to be saved.
+            sync_sharing(db, meal_plan_info)
+
             # What the user changed is the most honest signal we get about
             # our own suggestions, and it costs the client nothing to collect.
             record_signals(
@@ -552,6 +561,7 @@ class MealPlanController:
                     )
 
                 hydrated = self._hydrate_meal_plan(db, plan)
+                hydrated["meal_plan"] = shared_week(db, plan)
                 hydrated["owner"] = owner_user.username
                 response_payload.append(hydrated)
 

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from controllers.helpers.billing import complete_payment, fail_payment, load_subscription, tier_of
 from controllers.helpers.blend_notifications import notify_order
 from controllers.helpers.blend_orders import confirm_order, fail_order
+from controllers.meal_plan_share_controller import sync_owner_sharing
 from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
 from models.payment_history_model import PaymentHistoryModel
@@ -333,6 +334,9 @@ class PaymentController:
         # whether or not it is delivered.
         if for_order:
             self._notify_order(db, payment, "confirmed" if succeeded else "payment_failed")
+        elif succeeded:
+            # A renewal resumes sharing; a move to a smaller tier can pause it.
+            sync_owner_sharing(db, payment.user_id)
 
     @staticmethod
     def _notify_order(db: Session, payment: PaymentHistoryModel, event: str) -> None:

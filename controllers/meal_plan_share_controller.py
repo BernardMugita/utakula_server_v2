@@ -16,6 +16,7 @@ shares whenever they change, for app builds that still read it.
 
 import logging
 from datetime import datetime
+from typing import Optional
 
 from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
@@ -88,6 +89,113 @@ def plan_is_paused(db: Session, plan: MealPlanModel, shares=None) -> bool:
     return is_paused(can_share, seats_taken(shares), limit)
 
 
+def _hydrated_week(db: Session, plan: MealPlanModel) -> list:
+    # Imported here: the planner imports this module.
+    from controllers.new_meal_plan_controller import MealPlanController
+
+    return MealPlanController()._hydrate_meal_plan(db, plan)["meal_plan"]
+
+
+def sync_sharing(db: Session, plan: MealPlanModel) -> Optional[str]:
+    """Record a pause or a resume the moment either is noticed.
+
+    Returns ``"paused"``, ``"resumed"`` or None. Commits when it changes
+    anything, and tells the owner and every member.
+
+    It is called wherever the answer matters: before an owner's save (so the
+    snapshot is the version from before the pause, never after an edit made
+    during it), when members read the plan, after the expiry job and a
+    payment, and after a member is removed. Any one of those is enough to
+    keep members on the right version; the others make the alert prompt.
+    """
+    paused = plan_is_paused(db, plan)
+    if paused == (plan.sharing_paused_at is not None):
+        return None
+
+    members = [
+        share.user_id
+        for share in db.query(MealPlanShareModel).filter(
+            MealPlanShareModel.meal_plan_id == plan.id,
+            MealPlanShareModel.status == ShareStatus.ACCEPTED.value,
+        )
+    ]
+    if paused:
+        plan.shared_snapshot = _hydrated_week(db, plan)
+        plan.sharing_paused_at = datetime.utcnow()
+    else:
+        plan.shared_snapshot = None
+        plan.sharing_paused_at = None
+    db.commit()
+
+    # Nobody to tell about a plan nobody shares.
+    if not members:
+        return "paused" if paused else "resumed"
+
+    owner = db.get(UserModel, plan.user_id)
+    can_share, limit = owner_terms(db, plan.user_id)
+    if paused:
+        why = (
+            "your subscription no longer includes sharing"
+            if not can_share
+            else f"your plan allows {limit} {'person' if limit == 1 else 'people'} and more are on it"
+        )
+        alerts.notify(
+            db, owner.id, AlertType.ACCESS_PAUSED,
+            title="Sharing your meal plan is paused",
+            body=(
+                f"Because {why}, the people on your plan now see it as it was. "
+                "You can keep changing it; they will see your changes once sharing is back."
+            ),
+            data={"meal_plan_id": plan.id, "role": "owner", "reason": "lapsed" if not can_share else "over_limit"},
+        )
+        for member_id in members:
+            alerts.notify(
+                db, member_id, AlertType.ACCESS_PAUSED,
+                title=f"{owner.username}'s plan is paused",
+                body="You still have it, as it was when sharing stopped. Changes will show again once it is back.",
+                data={"meal_plan_id": plan.id, "role": "member"},
+            )
+    else:
+        for member_id in members:
+            alerts.notify(
+                db, member_id, AlertType.ACCESS_RESUMED,
+                title=f"{owner.username}'s plan is shared again",
+                body="You are seeing their latest week.",
+                data={"meal_plan_id": plan.id, "role": "member"},
+            )
+        alerts.notify(
+            db, owner.id, AlertType.ACCESS_RESUMED,
+            title="Your meal plan is shared again",
+            body="The people on it see your latest week.",
+            data={"meal_plan_id": plan.id, "role": "owner"},
+            send_push=False,
+        )
+    return "paused" if paused else "resumed"
+
+
+def sync_owner_sharing(db: Session, owner_id: str) -> Optional[str]:
+    """``sync_sharing`` for the plan ``owner_id`` owns. Never raises.
+
+    For the billing paths, where the subscription is already settled and a
+    failure here must not undo or hide that.
+    """
+    try:
+        plan = db.query(MealPlanModel).filter(MealPlanModel.user_id == str(owner_id)).first()
+        return sync_sharing(db, plan) if plan else None
+    except Exception:
+        db.rollback()
+        logger.warning("Could not sync sharing for %s", owner_id, exc_info=True)
+        return None
+
+
+def shared_week(db: Session, plan: MealPlanModel) -> list:
+    """What a member is shown: the frozen week while paused, else the live one."""
+    sync_sharing(db, plan)
+    if plan.sharing_paused_at is not None and plan.shared_snapshot is not None:
+        return plan.shared_snapshot
+    return _hydrated_week(db, plan)
+
+
 def sync_members(db: Session, plan: MealPlanModel) -> None:
     """Keep the legacy members column equal to the accepted shares."""
     shares = db.query(MealPlanShareModel).filter(
@@ -132,8 +240,11 @@ def announce_plan_update(db: Session, plan: MealPlanModel, actor_id: str) -> int
     """Tell everyone else on the plan that it changed. Returns how many were told.
 
     A plan saved five times in an evening is one piece of news: someone who
-    has not yet read the last update is not told again.
+    has not yet read the last update is not told again. Nobody is told while
+    sharing is paused: the change does not reach them.
     """
+    if plan.sharing_paused_at is not None:
+        return 0
     owner = db.get(UserModel, plan.user_id)
     actor = db.get(UserModel, str(actor_id))
     members = [
@@ -318,6 +429,7 @@ class MealPlanShareController:
         ).first()
         if plan is None:
             return _not_found(PlanMembersResponse, "You do not have a meal plan to share yet.")
+        sync_sharing(db, plan)
 
         rows = (
             db.query(MealPlanShareModel, UserModel)
@@ -371,6 +483,9 @@ class MealPlanShareController:
         alerts.mark_acted(db, member.id, AlertType.PLAN_INVITE, share_id=share.id)
         sync_members(db, plan)
         db.commit()
+
+        # Back within the limit, perhaps, which resumes sharing.
+        sync_sharing(db, plan)
 
         if current == ShareStatus.ACCEPTED.value:
             owner = db.get(UserModel, plan.user_id)
@@ -520,11 +635,10 @@ class MealPlanShareController:
             status="success", message="Left", payload=_member_view(share, member)
         )
 
-    def shared_with_me(self, db: Session, current_user: dict, hydrate):
+    def shared_with_me(self, db: Session, current_user: dict):
         """Every plan the caller is an accepted member of, ready to show.
 
-        ``hydrate`` is the meal plan controller's, passed in so this module
-        does not import the planner.
+        A paused plan comes back as it was when sharing stopped.
         """
         try:
             rows = (
@@ -540,7 +654,8 @@ class MealPlanShareController:
             )
             plans = []
             for share, plan, owner in rows:
-                paused = plan_is_paused(db, plan)
+                week = shared_week(db, plan)
+                paused = plan.sharing_paused_at is not None
                 plans.append(SharedPlan(
                     share_id=share.id,
                     meal_plan_id=plan.id,
@@ -549,7 +664,7 @@ class MealPlanShareController:
                     role=share.role,
                     can_edit=share.role == ShareRole.EDITOR.value and not paused,
                     paused=paused,
-                    meal_plan=hydrate(db, plan)["meal_plan"],
+                    meal_plan=week,
                 ))
             return SharedPlansResponse(
                 status="success", message=f"{len(plans)} shared plans", payload=plans

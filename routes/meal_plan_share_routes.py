@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from connect import SessionLocal
 from controllers.helpers.feature_access import Feature
 from controllers.meal_plan_share_controller import MealPlanShareController
-from controllers.new_meal_plan_controller import MealPlanController
 from schemas.meal_plan_share_schema import (
     PlanMembersResponse,
     ShareChangeResponse,
@@ -18,7 +17,6 @@ from utils.auth_dependency import get_current_user, require_feature
 
 router = APIRouter(prefix="/meal_plans/shares", tags=["Meal plan sharing"])
 share_controller = MealPlanShareController()
-meal_plan_controller = MealPlanController()
 
 # Sharing is the owner's paid feature. Members are never gated: answering an
 # invite and reading a shared plan stay free. A lapsed owner keeps the reads —
@@ -112,4 +110,4 @@ async def shared_with_me(
     current_user: dict = Depends(get_current_user),
 ):
     """Every plan the caller has accepted an invite to, hydrated."""
-    return share_controller.shared_with_me(db, current_user, meal_plan_controller._hydrate_meal_plan)
+    return share_controller.shared_with_me(db, current_user)

@@ -116,7 +116,8 @@ class AlertType(str, Enum):
     MEMBER_LEFT = "member_left"            # to the owner
     MEMBER_REMOVED = "member_removed"      # to the member the owner removed
     PLAN_UPDATED = "plan_updated"          # a plan you share in changed
-    ACCESS_PAUSED = "access_paused"        # the owner's subscription lapsed
+    ACCESS_PAUSED = "access_paused"        # sharing on a plan stopped
+    ACCESS_RESUMED = "access_resumed"      # and started again
 
 
 

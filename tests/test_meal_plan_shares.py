@@ -377,10 +377,9 @@ def test_shared_with_me_lists_accepted_plans_with_what_i_can_do(db, plan):
     controller.set_role(db, ShareRoleRequest(share_id=share.id, role="editor"), OWNER)
     invited(db, plan, "ben")  # pending, so not Ben's yet
 
-    hydrate = lambda db, plan: {"meal_plan": []}
-    [shared] = controller.shared_with_me(db, ANN, hydrate).payload
+    [shared] = controller.shared_with_me(db, ANN).payload
     assert (shared.owner, shared.role, shared.can_edit, shared.paused) == ("owner", "editor", True, False)
-    assert controller.shared_with_me(db, BEN, hydrate).payload == []
+    assert controller.shared_with_me(db, BEN).payload == []
 
 
 # ---------------------------------------------------------------------------
@@ -598,3 +597,119 @@ def test_choosing_your_own_plan_is_stored_as_the_default(db, plan, choices, shar
     choose(choices, db, ANN, "active", plan.id)
     choose(choices, db, ANN, "active", anns_plan.id)
     assert db.get(UserModel, "u-ann").active_meal_plan_id is None
+
+
+# ---------------------------------------------------------------------------
+# Sharing pauses; the plan does not
+# ---------------------------------------------------------------------------
+
+
+def lapse(db):
+    sub = db.query(SubscriptionModel).one()
+    sub.subscription_status = SubscriptionStatus.EXPIRED
+    sub.subscription_end_date = datetime.utcnow() - timedelta(days=1)
+    db.commit()
+
+
+def renew(db):
+    sub = db.query(SubscriptionModel).one()
+    sub.subscription_status = SubscriptionStatus.ACTIVE
+    sub.subscription_end_date = datetime.utcnow() + timedelta(days=30)
+    db.commit()
+
+
+@pytest.fixture
+def weeks(monkeypatch):
+    """Hydration stood in for by the plan's JSON, so a test can read which
+    version of the week a member was shown."""
+    from controllers import meal_plan_share_controller as shares
+
+    monkeypatch.setattr(shares, "_hydrated_week", lambda db, plan: plan.meal_plan)
+
+
+def kcal_seen_by(db, user):
+    [plan] = controller.shared_with_me(db, user).payload
+    return plan.meal_plan[0].total_calories, plan.paused
+
+
+def test_a_lapsed_owner_keeps_editing_and_members_keep_the_old_week(
+    db, plan, planner, shared, weeks
+):
+    lapse(db)
+
+    # The owner's plan is free: their save goes through.
+    assert save(planner, db, OWNER, 2400)["status"] == "success"
+    db.refresh(plan)
+    assert plan.meal_plan[0]["total_calories"] == 2400
+
+    # Members see the week from before sharing stopped, not the new one.
+    assert kcal_seen_by(db, ANN) == (1800, True)
+    # And are not told about a change that does not reach them.
+    assert alerts_for(db, "u-ann", "plan_updated") == []
+
+
+def test_pausing_tells_owner_and_members_once(db, plan, planner, shared, weeks):
+    lapse(db)
+    save(planner, db, OWNER, 2400)
+    save(planner, db, OWNER, 2500)
+    controller.shared_with_me(db, ANN)
+
+    [owner_alert] = alerts_for(db, OWNER["user_id"], "access_paused")
+    assert owner_alert.data["reason"] == "lapsed"
+    assert "keep changing it" in owner_alert.body
+    assert len(alerts_for(db, "u-ann", "access_paused")) == 1
+
+
+def test_renewing_resumes_with_the_latest_week(db, plan, planner, shared, weeks):
+    lapse(db)
+    save(planner, db, OWNER, 2400)
+    assert kcal_seen_by(db, ANN) == (1800, True)
+
+    renew(db)
+
+    assert kcal_seen_by(db, ANN) == (2400, False)
+    db.refresh(plan)
+    assert plan.shared_snapshot is None and plan.sharing_paused_at is None
+    assert len(alerts_for(db, "u-ann", "access_resumed")) == 1
+
+
+def test_an_owner_over_the_limit_resumes_by_removing_someone(db, plan, planner, weeks):
+    plan.meal_plan = _week(1800)
+    db.commit()
+    ann = invited(db, plan)
+    controller.accept(db, ref(ann), ANN)
+    controller.accept(db, ref(invited(db, plan, "ben")), BEN)
+    db.query(MembershipModel).one().features = {"shared_meal_plans": True, "max_shared_users": 1}
+    db.commit()
+
+    save(planner, db, OWNER, 2400)
+    assert kcal_seen_by(db, BEN)[1] is True
+    assert alerts_for(db, OWNER["user_id"], "access_paused")[0].data["reason"] == "over_limit"
+
+    controller.remove_member(db, ref(ann), OWNER)
+
+    assert kcal_seen_by(db, BEN) == (2400, False)
+
+
+def test_the_expiry_job_pauses_sharing_the_day_it_runs(db, plan, shared, weeks):
+    from controllers.subscription_controller import SubscriptionController
+
+    sub = db.query(SubscriptionModel).one()
+    sub.subscription_status = SubscriptionStatus.CANCELLED
+    sub.subscription_end_date = datetime.utcnow() - timedelta(minutes=1)
+    db.commit()
+
+    SubscriptionController().process_subscription_expiry(db)
+
+    db.refresh(plan)
+    assert plan.sharing_paused_at is not None
+    assert len(alerts_for(db, "u-ann", "access_paused")) == 1
+
+
+def test_a_plan_shared_with_nobody_pauses_without_alerts(db, plan, weeks):
+    from controllers.meal_plan_share_controller import sync_sharing
+
+    subscribe(db, limit=1)
+    lapse(db)
+    assert sync_sharing(db, plan) == "paused"
+    assert db.query(AlertModel).count() == 0

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from controllers.helpers.billing import TRIAL_DAYS, load_subscription, tier_of
 from controllers.helpers.feature_access import access_summary, is_admin
+from controllers.meal_plan_share_controller import sync_owner_sharing
 from controllers.helpers.subscription_helpers import (
     calculate_days_remaining,
     get_subscription_message,
@@ -212,6 +213,14 @@ class SubscriptionController:
                     subscription.subscription_status = SubscriptionStatus.EXPIRED
 
             db.commit()
+
+            # A subscription that just stopped covering sharing pauses it, so
+            # the owner and their members hear about it today rather than at
+            # their next visit.
+            for subscription in ended:
+                if subscription.subscription_status == SubscriptionStatus.EXPIRED:
+                    sync_owner_sharing(db, subscription.user_id)
+
             return {"status": "success", "message": f"Processed {len(ended)} ended subscriptions"}
 
         except Exception as e:
