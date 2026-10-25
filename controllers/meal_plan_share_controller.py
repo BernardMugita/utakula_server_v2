@@ -36,16 +36,28 @@ from controllers.helpers.feature_access import (
 )
 from controllers.helpers.meal_plan_shares import (
     INVITE_TTL,
+    LINK_TTL,
+    MAX_OPEN_LINKS,
     accepted_member_ids,
     effective_status,
     is_paused,
+    link_for,
+    new_link_code,
+    normalise_code,
     normalise_email,
     seats_taken,
 )
+from models.meal_plan_invite_link_model import MealPlanInviteLinkModel
 from models.meal_plan_model import MealPlanModel
 from models.meal_plan_share_model import MealPlanShareModel
 from models.user_model import UserModel
 from schemas.meal_plan_share_schema import (
+    InviteCodeRequest,
+    InviteLink,
+    InviteLinkResponse,
+    InviteLinksResponse,
+    JoinedPlan,
+    JoinResponse,
     InviteOutcome,
     InviteResult,
     PlanMembersPayload,
@@ -310,6 +322,31 @@ def _conflict(response_type, message):
 # account, and this bounds how fast anyone can ask.
 invite_attempts = SlidingWindowLimiter(max_requests=20, window_seconds=3600)
 
+# Per person claiming: a code is short enough to guess at, and this keeps a
+# guesser to a few tries an hour.
+join_attempts = SlidingWindowLimiter(max_requests=10, window_seconds=3600)
+
+
+def _open_links(db: Session, plan_id: str, now: datetime) -> list[MealPlanInviteLinkModel]:
+    return (
+        db.query(MealPlanInviteLinkModel)
+        .filter(
+            MealPlanInviteLinkModel.meal_plan_id == plan_id,
+            MealPlanInviteLinkModel.claimed_at.is_(None),
+            MealPlanInviteLinkModel.revoked_at.is_(None),
+            MealPlanInviteLinkModel.expires_at > now,
+        )
+        .order_by(MealPlanInviteLinkModel.created_at)
+        .all()
+    )
+
+
+def _link_view(link: MealPlanInviteLinkModel) -> InviteLink:
+    return InviteLink(
+        code=link.code, link=link_for(link.code),
+        created_at=link.created_at, expires_at=link.expires_at,
+    )
+
 
 class MealPlanShareController:
     def invite(self, db: Session, request: ShareInviteRequest, current_user: dict):
@@ -531,6 +568,157 @@ class MealPlanShareController:
             .first()
         )
         return tuple(row) if row else None
+
+    # ── Invite links ─────────────────────────────────────────────────────────
+
+    def create_link(self, db: Session, current_user: dict):
+        """A one-use code for the caller's plan, to send as a link or show as a QR."""
+        owner_id = current_user["user_id"]
+        plan = db.query(MealPlanModel).filter(MealPlanModel.user_id == owner_id).first()
+        if plan is None:
+            return _not_found(InviteLinkResponse, "Save a meal plan before inviting anyone to it.")
+
+        now = datetime.utcnow()
+        shares = db.query(MealPlanShareModel).filter(MealPlanShareModel.meal_plan_id == plan.id).all()
+        if is_admin(current_user.get("role")):
+            limit = ELITE_MAX_SHARED_USERS
+        else:
+            _, limit = owner_terms(db, owner_id)
+        if seats_taken(shares, now) >= limit:
+            return _conflict(
+                InviteLinkResponse,
+                "Every seat on your plan is taken. Remove someone, or withdraw an invite, first.",
+            )
+        if len(_open_links(db, plan.id, now)) >= MAX_OPEN_LINKS:
+            return _conflict(
+                InviteLinkResponse,
+                f"You already have {MAX_OPEN_LINKS} invite links out. Cancel one you no longer need.",
+            )
+
+        # A clash is a one in a trillion chance; try again rather than fail.
+        for _ in range(5):
+            code = new_link_code()
+            if not db.query(MealPlanInviteLinkModel).filter(MealPlanInviteLinkModel.code == code).first():
+                break
+        link = MealPlanInviteLinkModel(
+            meal_plan_id=plan.id, code=code, created_by=owner_id,
+            created_at=now, expires_at=now + LINK_TTL,
+        )
+        db.add(link)
+        db.commit()
+        return InviteLinkResponse(status="success", message="Link ready", payload=_link_view(link))
+
+    def list_links(self, db: Session, current_user: dict):
+        plan = db.query(MealPlanModel).filter(
+            MealPlanModel.user_id == current_user["user_id"]
+        ).first()
+        if plan is None:
+            return InviteLinksResponse(status="success", message="No plan yet", payload=[])
+        links = _open_links(db, plan.id, datetime.utcnow())
+        return InviteLinksResponse(
+            status="success", message=f"{len(links)} open", payload=[_link_view(l) for l in links],
+        )
+
+    def revoke_link(self, db: Session, request: InviteCodeRequest, current_user: dict):
+        code = normalise_code(request.code)
+        link = (
+            db.query(MealPlanInviteLinkModel)
+            .join(MealPlanModel, MealPlanModel.id == MealPlanInviteLinkModel.meal_plan_id)
+            .filter(
+                MealPlanInviteLinkModel.code == code,
+                MealPlanModel.user_id == current_user["user_id"],
+            )
+            .first()
+        )
+        if link is None:
+            return _not_found(InviteLinkResponse, "That invite link was not found.")
+        if link.claimed_at is None and link.revoked_at is None:
+            link.revoked_at = datetime.utcnow()
+            db.commit()
+        return InviteLinkResponse(status="success", message="Cancelled", payload=_link_view(link))
+
+    def join(self, db: Session, request: InviteCodeRequest, current_user: dict):
+        """Claim a code: the caller joins the plan as a viewer, no answer needed.
+
+        Opening the link is the answer. Anything that would have stopped an
+        emailed invite stops this too: a full or paused plan, or your own.
+        """
+        user_id = current_user["user_id"]
+        retry_after = join_attempts.check(user_id)
+        if retry_after is not None:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many tries. Please wait a while and try again.",
+                headers={"Retry-After": str(max(1, int(retry_after) + 1))},
+            )
+
+        now = datetime.utcnow()
+        code = normalise_code(request.code)
+        row = (
+            db.query(MealPlanInviteLinkModel, MealPlanModel)
+            .join(MealPlanModel, MealPlanModel.id == MealPlanInviteLinkModel.meal_plan_id)
+            .filter(MealPlanInviteLinkModel.code == code)
+            .first()
+        )
+        if row is None:
+            return _not_found(JoinResponse, "That invite code isn't right. Check it and try again.")
+        link, plan = row
+        owner = db.get(UserModel, plan.user_id)
+
+        if str(plan.user_id) == str(user_id):
+            return _conflict(JoinResponse, "That's an invite to your own plan. Send it to someone else.")
+
+        share = db.query(MealPlanShareModel).filter(
+            MealPlanShareModel.meal_plan_id == plan.id,
+            MealPlanShareModel.user_id == user_id,
+        ).first()
+        joined = JoinedPlan(
+            share_id=share.id if share else "", meal_plan_id=plan.id,
+            owner=owner.username, plan_type=plan.plan_type or "personal",
+        )
+        if share is not None and effective_status(share, now) == ShareStatus.ACCEPTED.value:
+            # Already in; the link stays unused for someone else.
+            return JoinResponse(status="success", message=f"You're already on {owner.username}'s plan", payload=joined)
+
+        if link.revoked_at is not None or link.claimed_at is not None:
+            return _conflict(JoinResponse, "This invite has already been used. Ask for a new one.")
+        if link.expires_at <= now:
+            return _conflict(JoinResponse, "This invite has expired. Ask for a new one.")
+        if plan_is_paused(db, plan):
+            return _conflict(JoinResponse, f"Sharing on {owner.username}'s plan is paused, so nobody can join right now.")
+
+        shares = db.query(MealPlanShareModel).filter(MealPlanShareModel.meal_plan_id == plan.id).all()
+        _, limit = owner_terms(db, plan.user_id)
+        # Their own pending invite is a seat they already hold.
+        held = 1 if share is not None and effective_status(share, now) == ShareStatus.PENDING.value else 0
+        if seats_taken(shares, now) - held >= limit:
+            return _conflict(JoinResponse, f"{owner.username}'s plan is full. Ask them to make room.")
+
+        if share is None:
+            share = MealPlanShareModel(
+                meal_plan_id=plan.id, user_id=user_id, invited_by=link.created_by,
+                role=ShareRole.VIEWER.value, created_at=now,
+            )
+            db.add(share)
+        share.status = ShareStatus.ACCEPTED.value
+        share.responded_at = now
+        share.expires_at = None
+        db.flush()
+        link.claimed_by = user_id
+        link.claimed_at = now
+        alerts.mark_acted(db, user_id, AlertType.PLAN_INVITE, share_id=share.id)
+        sync_members(db, plan)
+        db.commit()
+
+        member = db.get(UserModel, user_id)
+        alerts.notify(
+            db, owner.id, AlertType.INVITE_ACCEPTED,
+            title=f"{member.username} joined your meal plan",
+            body="They used your invite link. Turn on editing from Share plan if they should change it too.",
+            data={"share_id": share.id, "meal_plan_id": plan.id},
+        )
+        joined.share_id = share.id
+        return JoinResponse(status="success", message=f"You've joined {owner.username}'s plan", payload=joined)
 
     # ── The member's side ────────────────────────────────────────────────────
 

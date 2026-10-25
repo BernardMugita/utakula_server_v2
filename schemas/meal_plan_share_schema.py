@@ -111,3 +111,41 @@ class SharedPlansResponse(BaseModel):
     status: str
     message: str
     payload: list[SharedPlan] | str
+
+
+class InviteLink(BaseModel):
+    code: str
+    link: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class InviteLinkResponse(BaseModel):
+    status: str
+    message: str
+    payload: InviteLink | str
+
+
+class InviteLinksResponse(BaseModel):
+    status: str
+    message: str
+    payload: list[InviteLink] | str
+
+
+class InviteCodeRequest(BaseModel):
+    """A code as typed or scanned, or the whole link."""
+
+    code: str = Field(..., min_length=4, max_length=200)
+
+
+class JoinedPlan(BaseModel):
+    share_id: str
+    meal_plan_id: str
+    owner: str
+    plan_type: str
+
+
+class JoinResponse(BaseModel):
+    status: str
+    message: str
+    payload: JoinedPlan | str

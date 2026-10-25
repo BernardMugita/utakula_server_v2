@@ -199,7 +199,7 @@ def test_owner_routes_are_gated_and_member_routes_are_free(monkeypatch):
     gates = {}
     for route in routes.router.routes:
         found = [d.call for d in route.dependant.dependencies if hasattr(d.call, "feature")]
-        gates[route.path.rsplit("/", 1)[-1]] = (
+        gates[route.path.removeprefix("/meal_plans/shares/")] = (
             (found[0].feature.value, found[0].write) if found else None
         )
 
@@ -214,6 +214,12 @@ def test_owner_routes_are_gated_and_member_routes_are_free(monkeypatch):
         "decline": None,
         "leave": None,
         "shared_with_me": None,
+        "links/create": ("shared_meal_plans", True),
+        # Seeing and cancelling links only takes access away.
+        "links/list": ("shared_meal_plans", False),
+        "links/revoke": ("shared_meal_plans", False),
+        # Joining with a code is free, like accepting an invite.
+        "join": None,
     }
 
 

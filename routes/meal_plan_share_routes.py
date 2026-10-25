@@ -5,6 +5,10 @@ from connect import SessionLocal
 from controllers.helpers.feature_access import Feature
 from controllers.meal_plan_share_controller import MealPlanShareController
 from schemas.meal_plan_share_schema import (
+    InviteCodeRequest,
+    InviteLinkResponse,
+    InviteLinksResponse,
+    JoinResponse,
     PlanMembersResponse,
     ShareChangeResponse,
     ShareInviteRequest,
@@ -111,3 +115,43 @@ async def shared_with_me(
 ):
     """Every plan the caller has accepted an invite to, hydrated."""
     return share_controller.shared_with_me(db, current_user)
+
+
+# ── Invite links ─────────────────────────────────────────────────────────────
+
+@router.post("/links/create", response_model=InviteLinkResponse)
+async def create_link(
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_owner_write),
+):
+    """A one-use invite code for the caller's plan, to send as a link or QR code."""
+    return share_controller.create_link(db, current_user)
+
+
+@router.post("/links/list", response_model=InviteLinksResponse)
+async def list_links(
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_owner_read),
+):
+    """The caller's invite links nobody has used yet."""
+    return share_controller.list_links(db, current_user)
+
+
+@router.post("/links/revoke", response_model=InviteLinkResponse)
+async def revoke_link(
+    request: InviteCodeRequest = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_owner_read),
+):
+    """Cancel an invite link. Open to a lapsed owner: it only takes access away."""
+    return share_controller.revoke_link(db, request, current_user)
+
+
+@router.post("/join", response_model=JoinResponse)
+async def join(
+    request: InviteCodeRequest = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
+):
+    """Join a plan with an invite code or link. Free: it is the owner who pays."""
+    return share_controller.join(db, request, current_user)
