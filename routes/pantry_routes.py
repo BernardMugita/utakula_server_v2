@@ -9,16 +9,16 @@ from schemas.pantry_schema import (
     PantryResponse,
     PantrySeedRequest,
 )
-from controllers.helpers.feature_access import Feature
-from utils.auth_dependency import require_feature
+from utils.auth_dependency import require_pantry
 
 router = APIRouter(prefix="/pantry", tags=["Pantry"])
 pantry_controller = PantryController()
 
 # The pantry is a paid feature. A lapsed subscriber keeps the reads, so they can
-# still see what they built, but loses every write.
-_read = require_feature(Feature.PANTRY, write=False)
-_write = require_feature(Feature.PANTRY)
+# still see what they built, but loses every write. On a shared pantry it is
+# the plan owner's subscription that counts.
+_read = require_pantry(write=False)
+_write = require_pantry()
 
 
 def get_db_connection():

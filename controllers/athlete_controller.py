@@ -36,6 +36,7 @@ from models.calorie_model import CalorieModel
 from models.food_ingredient_model import FoodIngredientModel
 from models.food_model import FoodModel, MealTypeEnum
 from models.pantry_item_model import PantryItemModel
+from controllers.helpers.pantry_scope import pantry_scope
 from models.user_metrics_model import UserMetricsModel
 from schemas.athlete_schema import (
     AdminCreateBlendRequest,
@@ -441,7 +442,8 @@ class AthleteController:
         items = (
             db.query(PantryItemModel)
             .filter(
-                PantryItemModel.user_id == user_id,
+                # The shared kitchen, when they cook from someone else's plan.
+                PantryItemModel.user_id == pantry_scope(db, user_id).holder_id,
                 PantryItemModel.food_id.in_(list(food_ids)),
             )
             .all()
@@ -657,7 +659,7 @@ class AthleteController:
         held = (
             db.query(PantryItemModel)
             .filter(
-                PantryItemModel.user_id == user_id,
+                PantryItemModel.user_id == pantry_scope(db, user_id).holder_id,
                 PantryItemModel.food_id.in_(list(wanted)),
             )
             .all()

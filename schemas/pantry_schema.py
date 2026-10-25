@@ -54,6 +54,9 @@ class PantryResponse(BaseModel):
     status: str
     message: str
     payload: list[PantryItemRead] | str
+    # Whose stock this is, when it is not the caller's: the owner of the
+    # shared plan they cook from. None for their own pantry.
+    shared_from: Optional[str] = None
 
 
 class PantrySeedRequest(BaseModel):

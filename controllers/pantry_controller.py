@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from controllers.helpers.food_roles import resolve_role
+from controllers.helpers.pantry_scope import PantryScope, pantry_scope
 from models.food_model import FoodModel
 from models.meal_plan_day_model import MealPlanDayModel
 from models.meal_plan_food_item_model import MealPlanFoodItemModel
@@ -33,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 
 class PantryController:
+    """Every method works on the pantry the caller cooks from, which is a
+    plan owner's when they follow a shared plan; see ``pantry_scope``."""
+
     @staticmethod
     def _role_of(food) -> str | None:
         """What part of a plate this food plays, or nothing if it plays none.
@@ -90,14 +94,20 @@ class PantryController:
             .all()
         )
 
+    @staticmethod
+    def _response(scope: PantryScope, message: str, items, status_: str = "success"):
+        return PantryResponse(
+            status=status_,
+            message=message,
+            payload=PantryController._serialize(items),
+            shared_from=scope.owner_name,
+        )
+
     def get_pantry(self, db: Session, current_user: dict):
         try:
-            items = self._load(db, current_user["user_id"])
-            return PantryResponse(
-                status="success",
-                message=f"{len(items)} items in your stock",
-                payload=self._serialize(items),
-            )
+            scope = pantry_scope(db, current_user["user_id"])
+            items = self._load(db, scope.holder_id)
+            return self._response(scope, f"{len(items)} items in your stock", items)
         except Exception:
             logger.exception("Error reading pantry")
             return JSONResponse(
@@ -109,9 +119,9 @@ class PantryController:
 
     def add_items(self, db: Session, request: PantryAddRequest, current_user: dict):
         """Upsert stock. Unknown foods are reported rather than silently dropped."""
-        user_id = current_user["user_id"]
-
         try:
+            scope = pantry_scope(db, current_user["user_id"])
+            user_id = scope.holder_id
             requested = {item.food_id for item in request.items}
             known = {
                 food.id for food in
@@ -159,9 +169,7 @@ class PantryController:
             if unknown:
                 message += f"; {len(unknown)} were not recognised foods"
 
-            return PantryResponse(
-                status="success", message=message, payload=self._serialize(self._load(db, user_id))
-            )
+            return self._response(scope, message, self._load(db, user_id))
         except Exception:
             db.rollback()
             logger.exception("Error updating pantry")
@@ -173,19 +181,19 @@ class PantryController:
             )
 
     def remove_item(self, db: Session, request: PantryItemRemove, current_user: dict):
-        user_id = current_user["user_id"]
-
         try:
+            scope = pantry_scope(db, current_user["user_id"])
+            user_id = scope.holder_id
             deleted = db.query(PantryItemModel).filter(
                 PantryItemModel.user_id == user_id,
                 PantryItemModel.food_id == request.food_id,
             ).delete(synchronize_session=False)
             db.commit()
 
-            return PantryResponse(
-                status="success",
-                message="Removed from your stock" if deleted else "That item was not in your stock",
-                payload=self._serialize(self._load(db, user_id)),
+            return self._response(
+                scope,
+                "Removed from your stock" if deleted else "That item was not in your stock",
+                self._load(db, user_id),
             )
         except Exception:
             db.rollback()
@@ -205,14 +213,16 @@ class PantryController:
         a good first guess at what they keep, and the quantities are a starting
         point they can correct.
         """
-        user_id = current_user["user_id"]
-
         try:
+            scope = pantry_scope(db, current_user["user_id"])
+            # A shared pantry seeds from the plans of the person it belongs to.
+            user_id = scope.holder_id
             if db.query(PantryItemModel).filter(PantryItemModel.user_id == user_id).count():
-                return PantryResponse(
-                    status="warning",
-                    message="Your pantry already has items; seeding was skipped.",
-                    payload=self._serialize(self._load(db, user_id)),
+                return self._response(
+                    scope,
+                    "Your pantry already has items; seeding was skipped.",
+                    self._load(db, user_id),
+                    status_="warning",
                 )
 
             # Foods this user has actually planned, most-used first.
@@ -236,6 +246,7 @@ class PantryController:
                     status="warning",
                     message="No saved plans to seed from — add your stock manually.",
                     payload=[],
+                    shared_from=scope.owner_name,
                 )
 
             for food_id, _uses in rows:
@@ -247,13 +258,11 @@ class PantryController:
                 ))
             db.commit()
 
-            return PantryResponse(
-                status="success",
-                message=(
-                    f"Seeded {len(rows)} foods from your previous plans. "
-                    "Adjust the quantities to match what you actually have."
-                ),
-                payload=self._serialize(self._load(db, user_id)),
+            return self._response(
+                scope,
+                f"Seeded {len(rows)} foods from your previous plans. "
+                "Adjust the quantities to match what you actually have.",
+                self._load(db, user_id),
             )
         except Exception:
             db.rollback()

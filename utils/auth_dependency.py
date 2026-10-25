@@ -133,3 +133,28 @@ def require_feature(feature, write: bool = True):
     dependency.feature = feature
     dependency.write = write
     return dependency
+
+
+def require_pantry(write: bool = True):
+    """``require_feature(Feature.PANTRY)``, checked against whoever pays for it.
+
+    A member cooking from a shared plan uses its owner's pantry, so it is the
+    owner's subscription that decides; see ``controllers.helpers.pantry_scope``.
+    """
+    from controllers.helpers.feature_access import Feature
+
+    async def dependency(current_user: dict = Depends(get_current_user)) -> dict:
+        from connect import SessionLocal
+        from controllers.helpers.pantry_scope import ensure_pantry_access
+
+        db = SessionLocal()
+        try:
+            ensure_pantry_access(db, current_user["user_id"], write=write,
+                                 role=current_user.get("role"))
+        finally:
+            db.close()
+        return current_user
+
+    dependency.feature = Feature.PANTRY
+    dependency.write = write
+    return dependency

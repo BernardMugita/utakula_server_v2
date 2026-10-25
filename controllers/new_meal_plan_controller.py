@@ -29,6 +29,7 @@ from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from controllers.helpers.blend_ledger import kcal_logged_today
 from controllers.helpers.pantry_ledger import PantryLedger, Recipes
+from controllers.helpers.pantry_scope import ensure_pantry_access
 from controllers.helpers.feature_access import Access, Feature, access_for, ensure_access
 from models.food_feedback_model import FeedbackSignal
 from controllers.helpers.feedback_helpers import (
@@ -822,10 +823,12 @@ class MealPlanController:
                 # Planning from stock is a paid feature; planning from the
                 # library is not. The 402 passes through the HTTPException
                 # re-raise below.
-                ensure_access(db, user_id, Feature.PANTRY, role=payload.get('role'))
+                # From the stock they cook from: a partner's or household's,
+                # when they follow a shared plan.
+                scope = ensure_pantry_access(db, user_id, role=payload.get('role'))
 
                 pantry_items = db.query(PantryItemModel).filter(
-                    PantryItemModel.user_id == user_id,
+                    PantryItemModel.user_id == scope.holder_id,
                     PantryItemModel.quantity_grams > 0,
                 ).all()
 
