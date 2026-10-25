@@ -288,6 +288,8 @@ def test_the_routes_are_elite(monkeypatch):
         "/members/update": ("family_meal_plans", True),
         "/members/remove": ("family_meal_plans", True),
         "/suggest_plan": ("family_meal_plans", True),
+        "/swap_options": ("family_meal_plans", False),
+        "/swap": ("family_meal_plans", True),
     }
 
 
@@ -466,3 +468,137 @@ def test_a_reminder_names_the_readers_own_portion(db, household):
     assert mine["name"] == "200 g Ugali"
     # Someone the household does not know gets the plain list.
     assert own_portions(db, plan, "u-stranger", lunch)[0]["name"] == "Ugali"
+
+
+# ---------------------------------------------------------------------------
+# One person eats something else
+# ---------------------------------------------------------------------------
+
+from controllers.helpers.family_reminders import own_portions as _own  # noqa: E402
+from models.food_model import MealTypeEnum  # noqa: E402
+from schemas.household_schema import SwapRequest, SwapTarget  # noqa: E402
+
+
+def a_food(db, food_id, name, kcal, *, allergens=(), meal_type=MealTypeEnum.SUPPER_OR_LUNCH, role="staple"):
+    db.add(FoodModel(
+        id=food_id, name=name, macro_nutrient="Carbohydrate", meal_type=meal_type,
+        reference_portion_grams=100, role=role, allergens=list(allergens), image_url=f"{name}.png",
+    ))
+    db.add(CalorieModel(food_id=food_id, total=kcal, breakdown={
+        "protein": {"amount": 2, "calories": 8, "unit": "g"},
+        "carbohydrate": {"amount": 30, "calories": 120, "unit": "g"},
+        "fat": {"amount": 1, "calories": 9, "unit": "g"},
+        "fiber": {"amount": 1, "calories": 2, "unit": "g"},
+    }))
+    db.commit()
+
+
+UGALI = "00000000-0000-4000-8000-000000000001"
+RICE = "00000000-0000-4000-8000-000000000002"
+STEW = "00000000-0000-4000-8000-000000000003"
+MANGO = "00000000-0000-4000-8000-000000000004"
+
+
+def ugali_week(day="Monday"):
+    days = week()
+    days[0]["day"] = day
+    days[0]["meal_plan"]["lunch"][0]["id"] = UGALI
+    return days
+
+
+@pytest.fixture
+def menu(db, household):
+    a_food(db, UGALI, "Ugali", 150)
+    a_food(db, RICE, "Rice", 130)
+    a_food(db, STEW, "Groundnut stew", 200, allergens=["peanuts"])
+    a_food(db, MANGO, "Mango", 60, meal_type=MealTypeEnum.FRUIT, role="fruit")
+    controller.add_member(db, kid(), OWNER)
+    planner.create_meal_plan(
+        MealPlanCreate(meal_plan=ugali_week(), household_id=household.id, family_reference_kcal=2400),
+        db, token(),
+    )
+    return db.query(HouseholdMemberModel).filter_by(display_name="Amani").one()
+
+
+def target(member, **overrides):
+    fields = dict(day="Monday", meal="lunch", food_id=UGALI, member_id=member.id)
+    fields.update(overrides)
+    return fields
+
+
+loader = MealPlanController.plannable_foods
+
+
+def test_swap_options_are_safe_for_them_and_play_the_same_part(db, menu):
+    response = controller.swap_options(db, SwapTarget(**target(menu)), OWNER, loader)
+
+    # Not the stew (peanuts), not mango (a fruit), not ugali itself.
+    assert [o.name for o in response.payload] == ["Rice"]
+    # Their share of ugali is 150 kcal-per-100 g * 135 g ≈ 203 kcal; as rice
+    # that is about 155 g, to the nearest 5.
+    assert response.payload[0].grams == 155
+
+
+def test_a_swap_changes_only_their_plate_and_survives_a_resave(db, household, menu):
+    response = controller.swap(db, SwapRequest(**target(menu), swap_food_id=RICE), OWNER, loader)
+    assert response.status == "success"
+
+    def shares():
+        [day] = db.query(MealPlanModel).one().meal_plan
+        [food] = day["meal_plan"]["lunch"]
+        return {p["name"]: p.get("swap") for p in food["member_portions"]}
+
+    assert shares()["owner"] is None
+    assert (shares()["Amani"]["name"], shares()["Amani"]["grams"]) == ("Rice", 155)
+
+    # The household changing re-portions the week; the swap stays.
+    controller.update_member(db, MemberUpdate(member_id=menu.id, display_name="Amani", age=9,
+                                              sex="female", activity_level="moderately_active",
+                                              consent=True, allergies=["peanuts"]), OWNER)
+    assert shares()["Amani"]["name"] == "Rice"
+
+
+def test_putting_them_back_on_the_shared_dish(db, menu):
+    controller.swap(db, SwapRequest(**target(menu), swap_food_id=RICE), OWNER, loader)
+    controller.swap(db, SwapRequest(**target(menu), swap_food_id=None), OWNER, loader)
+
+    plan = db.query(MealPlanModel).one()
+    assert plan.member_swaps == []
+    [day] = plan.meal_plan
+    assert all("swap" not in p for p in day["meal_plan"]["lunch"][0]["member_portions"])
+
+
+def test_a_food_they_cannot_eat_is_refused(db, menu):
+    response = controller.swap(db, SwapRequest(**target(menu), swap_food_id=STEW), OWNER, loader)
+    code, body = payload(response)
+    assert code == 409 and "Amani" in body["message"]
+
+
+def test_a_dish_not_on_the_menu_cannot_be_swapped(db, menu):
+    code, _ = payload(controller.swap_options(db, SwapTarget(**target(menu, day="Tuesday")), OWNER, loader))
+    assert code == 404
+
+
+def test_a_swap_goes_when_its_dish_leaves_the_menu(db, household, menu):
+    controller.swap(db, SwapRequest(**target(menu), swap_food_id=RICE), OWNER, loader)
+    plan = db.query(MealPlanModel).one()
+
+    planner.update_user_meal_plan(db, MealPlanUpdate(meal_plan=ugali_week("Tuesday")), token())
+
+    db.refresh(plan)
+    assert plan.member_swaps == []
+
+
+def test_their_reminder_names_what_they_actually_eat():
+    plan = types.SimpleNamespace(plan_type="FAMILY", household_id="h1")
+    food = {"name": "Ugali", "member_portions": [
+        {"member_id": "m-kid", "grams": 135, "swap": {"name": "Rice", "grams": 155}},
+    ]}
+
+    class Query:
+        def join(self, *_): return self
+        def filter(self, *_): return self
+        def first(self): return types.SimpleNamespace(id="m-kid")
+
+    db = types.SimpleNamespace(query=lambda *_: Query())
+    assert _own(db, plan, "u-kid", [food])[0]["name"] == "155 g Rice"

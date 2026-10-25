@@ -18,8 +18,12 @@ from controllers.helpers.family_energy import (
     TargetUnavailable,
     daily_target,
     reference_kcal,
+    portion,
+    swap_key,
     with_portions,
 )
+from controllers.helpers.food_roles import Meal, resolve_role, suits_meal
+from models.food_model import FoodModel
 from controllers.helpers.feedback_helpers import standings_for
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from models.household_model import HouseholdMemberModel, HouseholdModel
@@ -31,6 +35,7 @@ from schemas.household_schema import (
     FamilyMemberTarget,
     FamilyPlanResponse,
     FamilyPlanSuggestion,
+    FamilyWeekResponse,
     HouseholdMemberRead,
     HouseholdRead,
     HouseholdResponse,
@@ -38,6 +43,10 @@ from schemas.household_schema import (
     MemberAdd,
     MemberRef,
     MemberUpdate,
+    SwapOption,
+    SwapOptionsResponse,
+    SwapRequest,
+    SwapTarget,
 )
 from utils.enums import ShareStatus
 
@@ -112,7 +121,54 @@ def family_week(db: Session, plan: MealPlanModel, days: list) -> list:
         (m.id, m.display_name, targets[m.id].kcal)
         for m in household.members if m.id in targets
     ]
-    return with_portions(days, people, plan.family_reference_kcal)
+    return with_portions(days, people, plan.family_reference_kcal, _live_swaps(db, plan, days))
+
+
+def _on_menu(days: list) -> set:
+    """Every (day, meal, food id) the week serves."""
+    served = set()
+    for day in days:
+        day = day.model_dump() if hasattr(day, "model_dump") else day
+        for meal, foods in (day.get("meal_plan") or {}).items():
+            for food in foods or []:
+                food = food.model_dump() if hasattr(food, "model_dump") else food
+                served.add((str(day.get("day")).lower(), meal.lower(), str(food.get("id"))))
+    return served
+
+
+def _kcal_per_gram(food: FoodModel) -> float:
+    total = food.calories.total if food.calories else 0
+    return total / float(food.reference_portion_grams or 100)
+
+
+def _live_swaps(db: Session, plan: MealPlanModel, days: list) -> Dict[tuple, dict]:
+    """The plan's swaps whose dish is still on ``days``, ready to portion.
+
+    Swaps for a dish that has left the menu are dropped from the plan here,
+    so a regenerated week does not inherit them. Does not commit.
+    """
+    stored = plan.member_swaps or []
+    if not stored:
+        return {}
+    served = _on_menu(days)
+    live = [s for s in stored if (s["day"].lower(), s["meal"].lower(), s["food_id"]) in served]
+    if len(live) != len(stored):
+        plan.member_swaps = live
+    foods = {
+        f.id: f for f in db.query(FoodModel).filter(
+            FoodModel.id.in_({s["swap_food_id"] for s in live})
+        ).all()
+    } if live else {}
+    out = {}
+    for s in live:
+        food = foods.get(s["swap_food_id"])
+        if food is None:
+            continue
+        out[swap_key(s["day"], s["meal"], s["food_id"], s["member_id"])] = {
+            "food_id": food.id, "name": food.name, "image_url": food.image_url,
+            "kcal_per_gram": _kcal_per_gram(food),
+        }
+    return out
 
 
 def refresh_family_portions(db: Session, household: HouseholdModel) -> None:
@@ -386,6 +442,119 @@ class HouseholdController:
                 ],
                 meal_plan=with_portions(days, people, reference),
             ),
+        )
+
+    # ── Swapping one person's dish ───────────────────────────────────────────
+
+    # Enough to choose from without a scroll through the whole library.
+    MAX_SWAP_OPTIONS = 15
+
+    def _swap_context(self, db: Session, request, owner_id: str, response_type):
+        """The plan, household, member and dish a swap is about, or an error."""
+        household = self._household(db, owner_id)
+        plan = db.query(MealPlanModel).filter(
+            MealPlanModel.user_id == owner_id, MealPlanModel.plan_type == FAMILY,
+        ).first()
+        if household is None or plan is None or plan.household_id != household.id:
+            return None, _error(status.HTTP_404_NOT_FOUND, "Save a family plan first.", response_type)
+        member = self._member(household, request.member_id)
+        if member is None:
+            return None, _error(status.HTTP_404_NOT_FOUND, "That person is not in your household.", response_type)
+        if (request.day.lower(), request.meal, request.food_id) not in _on_menu(plan.meal_plan or []):
+            return None, _error(status.HTTP_404_NOT_FOUND, "That dish is not on that day's menu.", response_type)
+        return (plan, household, member), None
+
+    def _options(self, db: Session, request, plan, member, foods_loader) -> list[SwapOption]:
+        """Foods safe for ``member`` that play the same part at the same sitting."""
+        original = db.get(FoodModel, request.food_id)
+        if original is None:
+            return []
+        pool = MealPlanHelpers.filter_with_diagnostics(
+            member.dietary_restrictions or [], member.allergies or [],
+            member.medical_conditions or [], foods_loader(db),
+        ).foods
+        meal, role = Meal(request.meal), resolve_role(original)
+        density = _kcal_per_gram(original)
+
+        candidates = [
+            f for f in pool
+            if str(f.food_id) != str(original.id) and suits_meal(f, meal) and resolve_role(f) == role
+        ]
+        # Closest in energy first: the portion stays a sensible size.
+        candidates.sort(key=lambda f: (abs(MealPlanHelpers.calories_per_gram(f) - density), f.name))
+
+        share = self._share_kcal(plan, request)
+        return [
+            SwapOption(
+                food_id=str(f.food_id), name=f.name, image_url=f.image_url,
+                grams=portion(share / MealPlanHelpers.calories_per_gram(f), 1.0)
+                if MealPlanHelpers.calories_per_gram(f) else 0,
+            )
+            for f in candidates[: self.MAX_SWAP_OPTIONS]
+        ]
+
+    @staticmethod
+    def _share_kcal(plan: MealPlanModel, request) -> float:
+        """The energy of the member's share of the dish, read off the saved week."""
+        for day in plan.meal_plan or []:
+            if str(day.get("day")).lower() != request.day.lower():
+                continue
+            for food in (day.get("meal_plan") or {}).get(request.meal) or []:
+                if str(food.get("id")) != request.food_id:
+                    continue
+                for share in food.get("member_portions") or []:
+                    if share.get("member_id") == request.member_id:
+                        return float(share.get("calories") or 0)
+        return 0.0
+
+    def swap_options(self, db: Session, request: SwapTarget, current_user: dict, foods_loader):
+        context, error = self._swap_context(db, request, current_user["user_id"], SwapOptionsResponse)
+        if error is not None:
+            return error
+        plan, _, member = context
+        options = self._options(db, request, plan, member, foods_loader)
+        return SwapOptionsResponse(
+            status="success",
+            message=f"{len(options)} foods {member.display_name} can have instead",
+            payload=options,
+        )
+
+    def swap(self, db: Session, request: SwapRequest, current_user: dict, foods_loader):
+        """Give one person something else at one sitting, or put them back."""
+        context, error = self._swap_context(db, request, current_user["user_id"], FamilyWeekResponse)
+        if error is not None:
+            return error
+        plan, household, member = context
+
+        key = swap_key(request.day, request.meal, request.food_id, request.member_id)
+        kept = [
+            s for s in (plan.member_swaps or [])
+            if swap_key(s["day"], s["meal"], s["food_id"], s["member_id"]) != key
+        ]
+        if request.swap_food_id is not None:
+            allowed = {o.food_id for o in self._options(db, request, plan, member, foods_loader)}
+            if request.swap_food_id not in allowed:
+                return _error(
+                    status.HTTP_409_CONFLICT,
+                    f"That food is not one {member.display_name} can have in its place.",
+                    FamilyWeekResponse,
+                )
+            kept.append({
+                "day": request.day, "meal": request.meal, "food_id": request.food_id,
+                "member_id": request.member_id, "swap_food_id": request.swap_food_id,
+            })
+        plan.member_swaps = kept
+        db.flush()
+        refresh_family_portions(db, household)
+
+        # Imported here: the planner imports this module.
+        from controllers.new_meal_plan_controller import MealPlanController
+        db.refresh(plan)
+        week = MealPlanController()._hydrate_meal_plan(db, plan)["meal_plan"]
+        return FamilyWeekResponse(
+            status="success",
+            message="Swapped" if request.swap_food_id else "Back on the shared dish",
+            payload=week,
         )
 
     # ── Helpers ──────────────────────────────────────────────────────────────

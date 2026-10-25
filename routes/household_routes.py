@@ -7,6 +7,10 @@ from controllers.household_controller import HouseholdController
 from controllers.new_meal_plan_controller import MealPlanController
 from schemas.household_schema import (
     FamilyPlanResponse,
+    FamilyWeekResponse,
+    SwapOptionsResponse,
+    SwapRequest,
+    SwapTarget,
     HouseholdResponse,
     HouseholdSave,
     MemberAdd,
@@ -84,3 +88,23 @@ async def suggest_family_plan(
     """A week for the whole household. Save it with /meal_plans/add_new_plan or
     /meal_plans/update_meal_plan, passing household_id and family_reference_kcal."""
     return await household_controller.suggest_plan(db, current_user, MealPlanController.plannable_foods)
+
+
+@router.post("/swap_options", response_model=SwapOptionsResponse)
+async def swap_options(
+    request: SwapTarget = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_read),
+):
+    """What one person could have instead of one dish: safe for them, same part of the meal."""
+    return household_controller.swap_options(db, request, current_user, MealPlanController.plannable_foods)
+
+
+@router.post("/swap", response_model=FamilyWeekResponse)
+async def swap(
+    request: SwapRequest = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(_write),
+):
+    """Give one person something else at one sitting; swap_food_id null puts them back."""
+    return household_controller.swap(db, request, current_user, MealPlanController.plannable_foods)

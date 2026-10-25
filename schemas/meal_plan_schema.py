@@ -13,12 +13,21 @@ class MacroBreakdown(BaseModel):
     fiber_g: float
 
 
+class PortionSwap(BaseModel):
+    """What this person eats instead, at the same energy as their share."""
+    food_id: str
+    name: str
+    image_url: Optional[str] = None
+    grams: float
+
+
 class MemberPortion(BaseModel):
     """One person's share of a food in a family plan."""
     member_id: str
     name: str
     grams: float
     calories: float
+    swap: Optional[PortionSwap] = None
 
 
 class SelectedFood(BaseModel):

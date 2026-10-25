@@ -47,6 +47,12 @@ class MealPlanModel(Base):
         ForeignKey("households.household_id", ondelete="SET NULL"), nullable=True
     )
     family_reference_kcal: Mapped[float] = mapped_column(Float, nullable=True)
+    # One person eating something else at one sitting — "Amani has fish
+    # instead" — while everyone else keeps the shared menu. Each entry is
+    # {day, meal, food_id, member_id, swap_food_id}. Kept apart from the week
+    # because the week's portions are re-derived on every save; a swap whose
+    # dish is no longer on the menu is dropped then.
+    member_swaps: Mapped[list] = mapped_column(JSON, nullable=True)
 
     # Sharing is paid; the plan is not. When the owner's sharing pauses —
     # lapsed, or over their tier's seats — they keep editing, and members keep

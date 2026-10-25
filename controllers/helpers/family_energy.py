@@ -155,16 +155,26 @@ def portion(grams: float, ratio: float) -> float:
     return max(scaled, PORTION_STEP_GRAMS) if grams > 0 else 0.0
 
 
+def swap_key(day: str, meal: str, food_id: str, member_id: str) -> tuple:
+    return (str(day).lower(), str(meal).lower(), str(food_id), str(member_id))
+
+
 def with_portions(
     days: Sequence,
     people: Sequence[tuple],
     reference: float,
+    swaps: Optional[Dict[tuple, dict]] = None,
 ) -> List[dict]:
     """``days`` with each food carrying everyone's share of it.
 
     ``people`` is ``(member_id, name, target_kcal)``. The plan's own grams —
     the reference portion — are left as they are.
+
+    ``swaps`` maps ``swap_key(...)`` to the food that person eats instead:
+    ``{food_id, name, image_url, kcal_per_gram}``. Their share keeps its
+    energy and is served as that food.
     """
+    swaps = swaps or {}
     out = []
     for day in days:
         day = _food_dict(day)
@@ -175,15 +185,24 @@ def with_portions(
                 food = _food_dict(food)
                 grams = float(food.get("grams") or 0)
                 kcal = float(food.get("total_calories") or 0)
-                food["member_portions"] = [
-                    {
+                shares = []
+                for member_id, name, target in people:
+                    share = {
                         "member_id": member_id,
                         "name": name,
                         "grams": portion(grams, target / reference),
                         "calories": round(kcal * target / reference, 1),
                     }
-                    for member_id, name, target in people
-                ]
+                    instead = swaps.get(swap_key(day.get("day"), meal_type, food.get("id"), member_id))
+                    if instead and instead.get("kcal_per_gram"):
+                        share["swap"] = {
+                            "food_id": instead["food_id"],
+                            "name": instead["name"],
+                            "image_url": instead.get("image_url"),
+                            "grams": portion(share["calories"] / instead["kcal_per_gram"], 1.0),
+                        }
+                    shares.append(share)
+                food["member_portions"] = shares
                 meals[meal_type].append(food)
         out.append({**day, "meal_plan": meals})
     return out

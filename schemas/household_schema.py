@@ -122,3 +122,37 @@ class FamilyPlanResponse(BaseModel):
     status: str
     message: str
     payload: FamilyPlanSuggestion | str | list
+
+
+class SwapTarget(BaseModel):
+    """One person's share of one dish at one sitting."""
+
+    day: str = Field(..., max_length=12)
+    meal: str = Field(..., pattern="^(breakfast|lunch|supper)$")
+    food_id: str
+    member_id: str
+
+
+class SwapRequest(SwapTarget):
+    """None puts them back on the shared dish."""
+
+    swap_food_id: Optional[str] = None
+
+
+class SwapOption(BaseModel):
+    food_id: str
+    name: str
+    image_url: Optional[str] = None
+    grams: float
+
+
+class SwapOptionsResponse(BaseModel):
+    status: str
+    message: str
+    payload: list[SwapOption] | str
+
+
+class FamilyWeekResponse(BaseModel):
+    status: str
+    message: str
+    payload: list[DayMealPlan] | str

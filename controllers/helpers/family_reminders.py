@@ -27,7 +27,11 @@ def own_portions(db: Session, plan, user_id: str, foods: List[dict]) -> List[dic
             (p for p in (food.get("member_portions") or []) if p.get("member_id") == member.id),
             None,
         )
-        if mine:
+        if mine and mine.get("swap"):
+            # Their own dish at this sitting, not the family's.
+            swap = mine["swap"]
+            food = {**food, "name": f"{swap['grams']:g} g {swap['name']}"}
+        elif mine:
             food = {**food, "name": f"{mine['grams']:g} g {food['name']}"}
         named.append(food)
     return named
