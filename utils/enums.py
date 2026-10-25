@@ -118,6 +118,10 @@ class AlertType(str, Enum):
     PLAN_UPDATED = "plan_updated"          # a plan you share in changed
     ACCESS_PAUSED = "access_paused"        # sharing on a plan stopped
     ACCESS_RESUMED = "access_resumed"      # and started again
+    ORDER_UPDATE = "order_update"          # a blend kit order moved on
+    SUBSCRIPTION_ENDING = "subscription_ending"  # will not renew, ends soon
+    SUBSCRIPTION_GRACE = "subscription_grace"    # did not renew; grace started
+    SUBSCRIPTION_ENDED = "subscription_ended"    # back on Free
 
 
 

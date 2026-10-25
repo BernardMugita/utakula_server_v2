@@ -19,6 +19,7 @@ from controllers.helpers.billing import renewal_window
 from controllers.helpers.feature_access import access_summary
 from controllers.payment_controller import PaymentController
 from controllers.subscription_controller import SubscriptionController
+from models.alert_model import AlertModel
 from models.membership_model import MembershipModel
 from models.models import Base
 from models.payment_history_model import PaymentHistoryModel
@@ -50,6 +51,7 @@ def db():
             MembershipModel.__table__,
             SubscriptionModel.__table__,
             PaymentHistoryModel.__table__,
+            AlertModel.__table__,
         ],
     )
     session = sessionmaker(bind=engine)()
@@ -421,6 +423,59 @@ def test_expiry_job_ends_trials_without_grace(db, plans):
     status = status_of(db)
     assert status.tier == "free"
     assert status.features["athlete_zero"] == "read_only"
+    [alert] = db.query(AlertModel).all()
+    assert (alert.alert_type, alert.title) == ("subscription_ended", "Utakula Elite has ended")
+
+
+def _quiet(monkeypatch):
+    from controllers.helpers import push
+    sent = []
+    monkeypatch.setattr(push, "send_push", lambda db, user_id, title, body, data=None: sent.append(title) or True)
+    return sent
+
+
+def test_a_plan_that_will_not_renew_is_warned_about_once(db, plans, monkeypatch):
+    sent = _quiet(monkeypatch)
+    subscriptions.start_trial(StartTrialRequest(membership_id=plans.plus.id), db, USER)
+    subscription = db.query(SubscriptionModel).one()
+    subscription.subscription_end_date = datetime.utcnow() + timedelta(days=2)
+    db.commit()
+
+    subscriptions.process_subscription_expiry(db)
+    subscriptions.process_subscription_expiry(db)
+
+    [alert] = db.query(AlertModel).all()
+    assert alert.alert_type == "subscription_ending"
+    assert alert.title.startswith("Your free trial ends")
+    assert len(sent) == 1
+
+
+def test_a_plan_renewing_by_itself_is_not_warned_about(db, plans, daraja, monkeypatch):
+    _quiet(monkeypatch)
+    checkout(db, plans.elite)
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1"), db)
+    subscription = db.query(SubscriptionModel).one()
+    subscription.subscription_end_date = datetime.utcnow() + timedelta(days=2)
+    db.commit()
+
+    subscriptions.process_subscription_expiry(db)
+
+    assert db.query(AlertModel).count() == 0
+
+
+def test_a_lapsed_renewal_says_how_long_the_grace_lasts(db, plans, daraja, monkeypatch):
+    _quiet(monkeypatch)
+    checkout(db, plans.elite)
+    payments.mpesa_callback(TOKEN, callback("ws_CO_1"), db)
+    subscription = db.query(SubscriptionModel).one()
+    subscription.subscription_end_date = datetime.utcnow() - timedelta(minutes=1)
+    db.commit()
+
+    subscriptions.process_subscription_expiry(db)
+
+    [alert] = db.query(AlertModel).all()
+    assert (alert.alert_type, alert.title) == ("subscription_grace", "Utakula Elite didn't renew")
+    assert alert.body.startswith("Pay by ")
 
 
 def test_access_ends_at_the_end_date_even_before_the_job_runs(db, plans, daraja):

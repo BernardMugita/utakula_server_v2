@@ -16,11 +16,12 @@ from typing import Dict, Optional, Sequence, Tuple
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from controllers.helpers import push
+from controllers.helpers import alerts, push
 from controllers.helpers.blend_delivery import describe_window
 from controllers.helpers.blend_streak import StreakStatus
 from models.blend_notification_log_model import BlendNotificationLogModel
 from models.blend_order_model import BlendOrderModel
+from utils.enums import AlertType
 
 logger = logging.getLogger(__name__)
 
@@ -113,15 +114,25 @@ def order_message(order: BlendOrderModel, event: str, failure_reason: Optional[s
 def notify_order(
     db: Session, order: BlendOrderModel, event: str, failure_reason: Optional[str] = None
 ) -> bool:
+    """Claim, then put it in the inbox as well as on the phone.
+
+    Unlike a streak nudge, an order update is worth finding later: when it
+    arrives, what to have ready, whether money is coming back. The push keeps
+    its ``order_*`` kind, so tapping it still opens the order.
+    """
     # A reschedule can happen more than once; each new window is news.
     key = order.id
     if event == "rescheduled" and order.delivery_window_start:
         key = f"{order.id}:{order.delivery_window_start:%Y-%m-%d}"
-    return notify(
-        db, order.user_id, f"order_{event}", key,
-        order_message(order, event, failure_reason),
-        {"order_id": order.id},
+    kind = f"order_{event}"
+    if not claim(db, order.user_id, kind, key):
+        return False
+    title, body = order_message(order, event, failure_reason)
+    alerts.notify(
+        db, order.user_id, AlertType.ORDER_UPDATE, title, body,
+        {"kind": kind, "order_id": order.id},
     )
+    return True
 
 
 # ── Streaks and reminders ────────────────────────────────────────────────────

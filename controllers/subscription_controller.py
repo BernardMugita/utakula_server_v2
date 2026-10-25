@@ -17,6 +17,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from controllers.helpers import alerts
 from controllers.helpers.billing import TRIAL_DAYS, load_subscription, tier_of
 from controllers.helpers.feature_access import access_summary, is_admin
 from controllers.meal_plan_share_controller import sync_owner_sharing
@@ -37,7 +38,11 @@ from schemas.subscription_schema import (
     SubscriptionRead,
     SubscriptionStatusResponse,
 )
-from utils.enums import SubscriptionStatus
+from models.alert_model import AlertModel
+from utils.enums import AlertType, SubscriptionStatus
+
+# How far ahead a plan that will not renew is warned about.
+ENDING_NOTICE = timedelta(days=3)
 
 logger = logging.getLogger(__name__)
 
@@ -220,13 +225,105 @@ class SubscriptionController:
             for subscription in ended:
                 if subscription.subscription_status == SubscriptionStatus.EXPIRED:
                     sync_owner_sharing(db, subscription.user_id)
+                self._tell_ended(db, subscription)
 
-            return {"status": "success", "message": f"Processed {len(ended)} ended subscriptions"}
+            warned = self._warn_ending(db, now)
+
+            return {
+                "status": "success",
+                "message": f"Processed {len(ended)} ended subscriptions; warned {warned} ending soon",
+            }
 
         except Exception as e:
             db.rollback()
             logger.exception("Expiry job failed")
             return {"status": "error", "message": f"Error processing expirations: {str(e)}"}
+
+    @staticmethod
+    def _plan_name(subscription: SubscriptionModel) -> str:
+        return f"Utakula {tier_of(subscription.membership).capitalize()}"
+
+    def _tell_ended(self, db: Session, subscription: SubscriptionModel) -> None:
+        """Into the inbox and onto the phone: grace started, or back on Free.
+
+        Never raises. The statuses are already committed, and a failed alert
+        must not report the job as failed or stop the next user's.
+        """
+        try:
+            plan = self._plan_name(subscription)
+            if subscription.subscription_status == SubscriptionStatus.GRACE_PERIOD:
+                ends = subscription.grace_period_end_date
+                alerts.notify(
+                    db, subscription.user_id, AlertType.SUBSCRIPTION_GRACE,
+                    title=f"{plan} didn't renew",
+                    body=(
+                        f"Pay by {ends.day} {ends:%B} to keep everything as it is. "
+                        "Until then your plan works as normal."
+                    ),
+                    data={"kind": "subscription"},
+                )
+            elif subscription.subscription_status == SubscriptionStatus.EXPIRED:
+                alerts.notify(
+                    db, subscription.user_id, AlertType.SUBSCRIPTION_ENDED,
+                    title=f"{plan} has ended",
+                    body=(
+                        "You're on Utakula Free. Your meal plan is still yours to "
+                        "change; renew to get the rest back where you left it."
+                    ),
+                    data={"kind": "subscription"},
+                )
+        except Exception:
+            db.rollback()
+            logger.warning("Could not tell %s their plan ended", subscription.user_id, exc_info=True)
+
+    def _warn_ending(self, db: Session, now: datetime) -> int:
+        """Warn, once per end date, about a plan that is about to stop.
+
+        Only plans that will not renew on their own: a trial, a cancelled
+        plan, or one with renewal switched off. Returns how many were warned.
+        """
+        soon = db.query(SubscriptionModel).filter(
+            SubscriptionModel.subscription_end_date > now,
+            SubscriptionModel.subscription_end_date <= now + ENDING_NOTICE,
+            SubscriptionModel.subscription_status.in_([
+                SubscriptionStatus.TRIAL,
+                SubscriptionStatus.CANCELLED,
+                SubscriptionStatus.ACTIVE,
+            ]),
+        ).all()
+
+        warned = 0
+        for subscription in soon:
+            if subscription.subscription_status == SubscriptionStatus.ACTIVE and subscription.auto_renew:
+                continue
+            ends = subscription.subscription_end_date
+            key = ends.strftime("%Y-%m-%d")
+            already = any(
+                (alert.data or {}).get("ends") == key
+                for alert in db.query(AlertModel).filter(
+                    AlertModel.user_id == str(subscription.user_id),
+                    AlertModel.alert_type == AlertType.SUBSCRIPTION_ENDING.value,
+                )
+            )
+            if already:
+                continue
+            try:
+                trial = subscription.subscription_status == SubscriptionStatus.TRIAL
+                what = "Your free trial" if trial else self._plan_name(subscription)
+                alerts.notify(
+                    db, subscription.user_id, AlertType.SUBSCRIPTION_ENDING,
+                    title=f"{what} ends {ends:%A}",
+                    body=(
+                        "Pay before then to keep sharing, your stock and the "
+                        "rest. Your meal plan stays yours either way."
+                    ),
+                    data={"kind": "subscription", "ends": key},
+                )
+                warned += 1
+            except Exception:
+                db.rollback()
+                logger.warning("Could not warn %s their plan ends", subscription.user_id, exc_info=True)
+        return warned
 
     @staticmethod
     def _start_grace(subscription: SubscriptionModel, now: datetime, number: int) -> None:

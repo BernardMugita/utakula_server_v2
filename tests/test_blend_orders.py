@@ -16,6 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from controllers.blend_order_controller import BlendOrderController
 from controllers.helpers import push
+from models.alert_model import AlertModel
 from controllers.helpers.blend_delivery import delivery_slot, describe, statutory_holidays
 from controllers.helpers.blend_kit import pack_kit
 from controllers.helpers.blend_orders import confirm_order
@@ -168,6 +169,7 @@ def db():
         PantryItemModel.__table__, UserMetricsModel.__table__, AthleteProfileModel.__table__,
         BlendOrderModel.__table__, PaymentHistoryModel.__table__,
         DeliveryHolidayModel.__table__, BlendNotificationLogModel.__table__,
+        AlertModel.__table__,
     ])
     session = sessionmaker(bind=engine)()
     try:
@@ -500,6 +502,10 @@ def test_customer_is_told_once_when_payment_confirms(db, kiini, daraja, pushes):
     assert len(pushes) == 1
     user_id, title, text = pushes[0]
     assert user_id == USER["user_id"] and title == "Kiini kit ordered"
+    # And it waits in the inbox, pointing at the order.
+    alert = db.query(AlertModel).one()
+    assert (alert.alert_type, alert.title) == ("order_update", "Kiini kit ordered")
+    assert alert.data["kind"] == "order_confirmed" and alert.data["order_id"]
     assert "Have ready:" in text and "100 g Banana" in text and "200 g Whole Milk" in text
 
 
