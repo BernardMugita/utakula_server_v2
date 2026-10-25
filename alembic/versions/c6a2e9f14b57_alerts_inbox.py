@@ -44,5 +44,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index('ix_alerts_user_created', table_name='alerts')
+    # Indexes go with their table. Dropping one first fails on MySQL, which
+    # will not drop an index a foreign key needs.
     op.drop_table('alerts')

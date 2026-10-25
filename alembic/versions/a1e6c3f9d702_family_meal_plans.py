@@ -84,6 +84,7 @@ def downgrade() -> None:
     op.drop_column('meal_plan', 'family_reference_kcal')
     op.drop_column('meal_plan', 'household_id')
     op.drop_column('meal_plan', 'plan_type')
-    op.drop_index('ix_household_members_household_id', table_name='household_members')
+    # Indexes go with their table. Dropping one first fails on MySQL, which
+    # will not drop an index a foreign key needs.
     op.drop_table('household_members')
     op.drop_table('households')
