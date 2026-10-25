@@ -23,6 +23,7 @@ from .delivery_holiday_model import DeliveryHolidayModel
 from .food_feedback_model import FoodFeedbackModel
 from .food_ingredient_model import FoodIngredientModel
 from .food_model import FoodModel
+from .household_model import HouseholdMemberModel, HouseholdModel
 from .meal_plan_day_model import MealPlanDayModel
 from .meal_plan_food_item_model import MealPlanFoodItemModel
 from .meal_plan_meal_model import MealPlanMealModel
@@ -47,6 +48,8 @@ __all__ = [
     "FoodFeedbackModel",
     "FoodIngredientModel",
     "FoodModel",
+    "HouseholdMemberModel",
+    "HouseholdModel",
     "MealPlanDayModel",
     "MealPlanFoodItemModel",
     "MealPlanMealModel",

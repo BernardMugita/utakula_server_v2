@@ -1,6 +1,7 @@
 from apscheduler.schedulers.background import BackgroundScheduler, BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.plan_choice import reminder_plan
+from controllers.helpers.family_reminders import own_portions
 from sqlalchemy.orm import Session
 from datetime import datetime, time as time_type
 from models.notification_model import NotificationModel
@@ -170,7 +171,7 @@ class NotificationScheduler:
             
             # Get foods for the specific meal
             meal_dict = day_meal_foods[0]
-            meal_foods = meal_dict.get(meal.lower(), [])
+            meal_foods = own_portions(db, existing_meal_plan, user_id, meal_dict.get(meal.lower(), []))
             
             if not meal_foods:
                 logger.warning(f"⚠️ No foods found for meal: {meal}")

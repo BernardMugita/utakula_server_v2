@@ -13,6 +13,14 @@ class MacroBreakdown(BaseModel):
     fiber_g: float
 
 
+class MemberPortion(BaseModel):
+    """One person's share of a food in a family plan."""
+    member_id: str
+    name: str
+    grams: float
+    calories: float
+
+
 class SelectedFood(BaseModel):
     """Food item as returned by _hydrate_meal_plan"""
     id: str
@@ -23,6 +31,8 @@ class SelectedFood(BaseModel):
     calories_per_100g: float
     total_calories: float
     macros: Optional[MacroBreakdown] = None
+    # Family plans only. Worked out by the server; anything sent is replaced.
+    member_portions: Optional[list[MemberPortion]] = None
 
 
 class Member(BaseModel):
@@ -49,6 +59,10 @@ class DayMealPlan(BaseModel):
 class MealPlanCreate(BaseModel):
     """Schema for creating a new meal plan"""
     meal_plan: list[DayMealPlan]
+    # A family plan: the caller's household, and the target the grams were
+    # built for (from /households/suggest_plan).
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = Field(default=None, ge=600, le=6000)
 
 
 class MealPlanUpdate(BaseModel):
@@ -57,6 +71,11 @@ class MealPlanUpdate(BaseModel):
     # Absent, or the caller's own plan: their plan. Someone else's: a plan
     # shared with the caller, which they may change only as an editor.
     meal_plan_id: Optional[str] = None
+    # Turning the plan into the household's family plan, as on create.
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = Field(default=None, ge=600, le=6000)
+    # "PERSONAL" turns a family plan back into one person's.
+    plan_type: Optional[str] = None
 
 
 class PlanSource(str, Enum):
@@ -99,6 +118,9 @@ class MealPlanRead(BaseModel):
     user_id: str
     members: list
     meal_plan: list[DayMealPlan]
+    plan_type: str = "PERSONAL"
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = None
 
     class Config:
         from_attributes = True

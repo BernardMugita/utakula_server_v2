@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.models import Base
 from models.meal_plan_day_model import MealPlanDayModel
@@ -36,6 +36,17 @@ class MealPlanModel(Base):
         default="LIBRARY",
         comment="LIBRARY (from the food library) or PANTRY (from home stock)"
     )
+
+    # PERSONAL, or FAMILY: one menu for a household, with each person's
+    # portions worked out from family_reference_kcal — the target the grams in
+    # the plan were built for.
+    plan_type: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="PERSONAL", server_default="PERSONAL"
+    )
+    household_id: Mapped[str] = mapped_column(
+        ForeignKey("households.household_id", ondelete="SET NULL"), nullable=True
+    )
+    family_reference_kcal: Mapped[float] = mapped_column(Float, nullable=True)
 
     # Sharing is paid; the plan is not. When the owner's sharing pauses —
     # lapsed, or over their tier's seats — they keep editing, and members keep

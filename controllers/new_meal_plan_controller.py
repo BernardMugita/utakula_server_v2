@@ -38,6 +38,8 @@ from controllers.helpers.feedback_helpers import (
     standings_for,
 )
 from controllers.helpers.tdee_calculator import TDEECalculator
+from controllers.household_controller import FAMILY, PERSONAL, family_week
+from models.household_model import HouseholdModel
 from controllers.meal_plan_share_controller import (
     announce_plan_update,
     editable_plan_for,
@@ -63,6 +65,32 @@ class MealPlanController:
     # -------------------------------------------------------------------------
     # PRIVATE HELPERS
     # -------------------------------------------------------------------------
+
+    @staticmethod
+    def plannable_foods(db: Session) -> list:
+        """Every food the planner may serve, as FoodRead.
+
+        Base ingredients — flour, oil, dry rice — are foods so they can be
+        bought and kept in a pantry, but nobody should be served 300 g of
+        wheat flour as a staple.
+        """
+        food_list = (
+            db.query(FoodModel)
+            .options(
+                joinedload(FoodModel.calories),
+                # Eager, because FoodRead declares `ingredients`: read off
+                # each model lazily that would be a query per food.
+                selectinload(FoodModel.ingredients),
+            )
+            .filter(FoodModel.is_plannable.is_(True))
+            .all()
+        )
+        # Read off the model rather than named field by field. The
+        # hand-written version had to be kept in step with the schema by
+        # hand and was not: `is_plannable` would have arrived as its
+        # default True, leaving the guard inside the generator unable to
+        # recognise an ingredient even when handed one.
+        return [FoodRead.model_validate(food) for food in food_list]
 
     def _sort_day_plans(self, day_plans: list) -> list:
         """
@@ -116,7 +144,8 @@ class MealPlanController:
                         meal_id=meal.id,
                         food_id=food["id"],
                         grams=food.get("grams", 0.0),
-                        servings=food.get("servings", 1.0)
+                        servings=food.get("servings", 1.0),
+                        member_portions=food.get("member_portions"),
                     )
                     db.add(food_item)
 
@@ -228,7 +257,8 @@ class MealPlanController:
                             food.calories.total / reference * 100, 2
                         ),
                         "total_calories": total_calories_for_portion,
-                        "macros": portion_macros
+                        "macros": portion_macros,
+                        "member_portions": food_item.member_portions,
                     })
 
             days_response.append({
@@ -242,12 +272,52 @@ class MealPlanController:
             "id": meal_plan.id,
             "user_id": str(meal_plan.user_id),
             "members": meal_plan.members,
-            "meal_plan": days_response
+            "meal_plan": days_response,
+            "plan_type": meal_plan.plan_type or "PERSONAL",
+            "household_id": meal_plan.household_id,
+            "family_reference_kcal": meal_plan.family_reference_kcal,
         }
 
     # -------------------------------------------------------------------------
     # ENDPOINTS
     # -------------------------------------------------------------------------
+
+    def _apply_plan_type(self, db: Session, plan: MealPlanModel, data, payload: dict):
+        """Make ``plan`` the caller's family plan, or a personal one again.
+
+        Returns a response to send instead when the request cannot be done.
+        Turning a plan into a family plan is Elite; keeping or editing one is
+        not, because meal planning is free.
+        """
+        if getattr(data, "plan_type", None) == PERSONAL:
+            plan.plan_type = PERSONAL
+            plan.household_id = None
+            plan.family_reference_kcal = None
+            return None
+        if not data.household_id:
+            return None
+
+        household = db.get(HouseholdModel, data.household_id)
+        if household is None or str(household.owner_id) != str(payload['user_id']):
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={"status": "error", "message": "That household was not found.", "payload": ""},
+            )
+        reference = data.family_reference_kcal or plan.family_reference_kcal
+        if not reference:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={
+                    "status": "error",
+                    "message": "A family plan needs the target it was built for (family_reference_kcal).",
+                    "payload": "",
+                },
+            )
+        ensure_access(db, payload['user_id'], Feature.FAMILY_MEAL_PLAN, role=payload.get('role'))
+        plan.plan_type = FAMILY
+        plan.household_id = household.id
+        plan.family_reference_kcal = reference
+        return None
 
     def create_meal_plan(self, meal_plan_data: MealPlanCreate, db: Session, authorization: str = Header(...)):
         """
@@ -284,6 +354,11 @@ class MealPlanController:
                 members=[],
                 meal_plan=meal_plan_dict
             )
+
+            refusal = self._apply_plan_type(db, new_meal_plan, meal_plan_data, payload)
+            if refusal:
+                return refusal
+            new_meal_plan.meal_plan = meal_plan_dict = family_week(db, new_meal_plan, meal_plan_dict)
 
             db.add(new_meal_plan)
             db.flush()  # Get new_meal_plan.id before populating children
@@ -476,6 +551,13 @@ class MealPlanController:
                     food_ids_in_plan(meal_plan_dict),
                 ),
             )
+
+            # Only the owner decides what kind of plan it is.
+            if str(meal_plan_info.user_id) == str(payload['user_id']):
+                refusal = self._apply_plan_type(db, meal_plan_info, meal_plan_data, payload)
+                if refusal:
+                    return refusal
+            meal_plan_dict = family_week(db, meal_plan_info, meal_plan_dict)
 
             # Update JSON blob (rollback copy)
             meal_plan_info.meal_plan = meal_plan_dict
@@ -693,30 +775,13 @@ class MealPlanController:
             # Fetch and convert foods. Base ingredients — flour, oil, dry rice —
             # are foods so they can be bought and kept in a pantry, but nobody
             # should be served 300 g of wheat flour as a staple.
-            food_list = (
-                db.query(FoodModel)
-                .options(
-                    joinedload(FoodModel.calories),
-                    # Eager, because FoodRead declares `ingredients`: read off
-                    # each model lazily that would be a query per food.
-                    selectinload(FoodModel.ingredients),
-                )
-                .filter(FoodModel.is_plannable.is_(True))
-                .all()
-            )
+            food_read_list = self.plannable_foods(db)
 
-            if not food_list:
+            if not food_read_list:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="No foods available in the database."
                 )
-
-            # Read off the model rather than named field by field. The
-            # hand-written version had to be kept in step with the schema by
-            # hand and was not: `is_plannable` would have arrived as its
-            # default True, leaving the guard inside the generator unable to
-            # recognise an ingredient even when handed one.
-            food_read_list = [FoodRead.model_validate(food) for food in food_list]
 
             logger.info(f"Loaded {len(food_read_list)} foods for user {user_id}")
 
