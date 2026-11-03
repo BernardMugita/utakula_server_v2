@@ -119,7 +119,8 @@ def downgrade() -> None:
         nullable=False,
     )
 
-    op.drop_index('ix_blend_orders_user_id', table_name='blend_orders')
+    # Indexes go with their table. Dropping one first fails on MySQL, which
+    # will not drop an index a foreign key needs.
     op.drop_table('blend_orders')
     op.drop_column('foods', 'kit_price')
     op.drop_column('foods', 'is_perishable')
