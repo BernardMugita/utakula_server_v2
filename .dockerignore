@@ -1,0 +1,27 @@
+# Secrets reach the container through the environment and mounted files,
+# never the image.
+.env
+.env.*
+!.env.example
+firebaseCreds.json
+*.pem
+*.key
+
+# Local state and tooling
+.git
+.venv
+.vscode
+.claude
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+logs/
+backup/
+documentation/
+test.rest
+*.csv
+
+# Not needed at runtime
+tests/
+conftest.py
