@@ -189,6 +189,50 @@ def test_callback_parsing_reads_success_and_failure():
 
 
 # ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def mpesa_env(monkeypatch):
+    for name, value in {
+        "MPESA_ENV": "sandbox", "MPESA_CONSUMER_KEY": "key", "MPESA_CONSUMER_SECRET": "secret",
+        "MPESA_SHORTCODE": "174379", "MPESA_PASSKEY": "pass",
+        "MPESA_CALLBACK_BASE_URL": "https://api.example.com/", "MPESA_CALLBACK_TOKEN": TOKEN,
+    }.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("MPESA_TRANSACTION_TYPE", raising=False)
+    monkeypatch.delenv("MPESA_PARTY_B", raising=False)
+    return monkeypatch
+
+
+def test_paybill_pays_into_the_shortcode(mpesa_env):
+    config = mpesa_client.load_config()
+    assert config.transaction_type == "CustomerPayBillOnline"
+    assert config.party_b == "174379"
+    assert config.callback_url == f"https://api.example.com/payments/mpesa/callback/{TOKEN}"
+
+
+def test_buy_goods_pays_into_the_till(mpesa_env):
+    mpesa_env.setenv("MPESA_TRANSACTION_TYPE", "CustomerBuyGoodsOnline")
+    mpesa_env.setenv("MPESA_PARTY_B", "600000")
+    config = mpesa_client.load_config()
+    assert config.shortcode == "174379" and config.party_b == "600000"
+
+
+def test_buy_goods_without_a_till_is_not_configured(mpesa_env):
+    mpesa_env.setenv("MPESA_TRANSACTION_TYPE", "CustomerBuyGoodsOnline")
+    with pytest.raises(mpesa_client.MpesaNotConfigured, match="MPESA_PARTY_B"):
+        mpesa_client.load_config()
+
+
+def test_unknown_transaction_type_is_not_configured(mpesa_env):
+    mpesa_env.setenv("MPESA_TRANSACTION_TYPE", "BuyGoods")
+    with pytest.raises(mpesa_client.MpesaNotConfigured, match="MPESA_TRANSACTION_TYPE"):
+        mpesa_client.load_config()
+
+
+# ---------------------------------------------------------------------------
 # Renewal windows
 # ---------------------------------------------------------------------------
 

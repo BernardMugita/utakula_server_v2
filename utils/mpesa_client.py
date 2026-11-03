@@ -18,7 +18,7 @@ Configuration comes from the environment:
     MPESA_SHORTCODE          the paybill, or the store number for a till
     MPESA_PASSKEY            the Lipa na M-PESA Online passkey
     MPESA_TRANSACTION_TYPE   CustomerPayBillOnline (default) | CustomerBuyGoodsOnline
-    MPESA_PARTY_B            the till number, for buy goods; defaults to the shortcode
+    MPESA_PARTY_B            the till number; required for buy goods, unused for a paybill
     MPESA_CALLBACK_BASE_URL  public https origin of this server
     MPESA_CALLBACK_TOKEN     long random secret, made part of the callback path
 """
@@ -47,6 +47,9 @@ _BASE_URLS = {
 _NAIROBI = ZoneInfo("Africa/Nairobi")
 
 _TIMEOUT = httpx.Timeout(30.0)
+
+PAYBILL = "CustomerPayBillOnline"
+BUY_GOODS = "CustomerBuyGoodsOnline"
 
 
 class MpesaError(Exception):
@@ -92,14 +95,28 @@ def load_config() -> MpesaConfig:
         )
 
     shortcode = required["MPESA_SHORTCODE"]
+    transaction_type = os.getenv("MPESA_TRANSACTION_TYPE", PAYBILL)
+    if transaction_type not in (PAYBILL, BUY_GOODS):
+        raise MpesaNotConfigured(
+            f"M-PESA payments are not configured: unknown MPESA_TRANSACTION_TYPE {transaction_type!r}"
+        )
+    # A till is paid into PartyB while the store number signs the request. Left
+    # to default to the store number, every push would be refused by Daraja with
+    # an error that does not say why.
+    party_b = os.getenv("MPESA_PARTY_B")
+    if transaction_type == BUY_GOODS and not party_b:
+        raise MpesaNotConfigured(
+            "M-PESA payments are not configured: buy goods needs MPESA_PARTY_B, the till number"
+        )
+
     return MpesaConfig(
         base_url=_BASE_URLS[env],
         consumer_key=required["MPESA_CONSUMER_KEY"],
         consumer_secret=required["MPESA_CONSUMER_SECRET"],
         shortcode=shortcode,
         passkey=required["MPESA_PASSKEY"],
-        transaction_type=os.getenv("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline"),
-        party_b=os.getenv("MPESA_PARTY_B") or shortcode,
+        transaction_type=transaction_type,
+        party_b=party_b or shortcode,
         callback_base_url=required["MPESA_CALLBACK_BASE_URL"],
         callback_token=required["MPESA_CALLBACK_TOKEN"],
     )
