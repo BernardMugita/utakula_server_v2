@@ -112,8 +112,8 @@ def require_feature(feature, write: bool = True):
     """
 
     async def dependency(current_user: dict = Depends(get_current_user)) -> dict:
-        # Imported here because ``connect`` opens a database connection at
-        # import time, and nothing else in this module needs one.
+        # Imported here so this module loads without the controller and
+        # database layers, which nothing else in it needs.
         from controllers.helpers.feature_access import ensure_access, is_admin
 
         # Admins skip the gate without a database round trip.

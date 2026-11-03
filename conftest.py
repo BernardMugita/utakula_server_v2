@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # one for the suite so tests never depend on the developer's .env.
 os.environ.setdefault("ACCESS_SECRET", "test-secret-not-used-in-production")
 
+# Route modules import connect, which needs a URL. Tests bring their own
+# sessions, so point it at a throwaway database rather than the one in .env.
+os.environ.setdefault("DATABASE_URL", "sqlite://")
+
 
 def _stub_firebase() -> None:
     """Stand in for firebase_admin so controller modules are importable.

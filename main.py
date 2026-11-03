@@ -22,7 +22,7 @@ from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
 from utils.helper_utils import HelperUtils
-from connect import SessionLocal
+from connect import SessionLocal, check_connection
 import logging
 import os
 from pathlib import Path
@@ -67,6 +67,8 @@ notification_scheduler = NotificationScheduler()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
+    if check_connection():
+        logger.info("✅ Database reachable")
     notification_scheduler.start()
     logger.info("✅ Notification scheduler started")
     print("Notification scheduler started")
