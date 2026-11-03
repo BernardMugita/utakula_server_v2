@@ -158,7 +158,8 @@ class BlendOrderController:
                 return prepared
 
             blend, serving, kit = prepared.blend, prepared.serving, prepared.kit
-            slot = delivery_slot(datetime.utcnow(), admin_holidays(db))
+            now = datetime.utcnow()
+            slot = delivery_slot(now, admin_holidays(db, now))
             return {
                 "status": "success",
                 "message": f"Your {blend.name} kit.",
@@ -415,7 +416,8 @@ class BlendOrderController:
 
     def admin_list_holidays(self, db: Session, current_user: dict):
         """Every no-delivery day in the next year: computed and admin-entered."""
-        today = to_local(datetime.utcnow()).date()
+        now = datetime.utcnow()
+        today = to_local(now).date()
         horizon = today + timedelta(days=365)
         days = {
             day: (name, "statutory")
@@ -423,7 +425,7 @@ class BlendOrderController:
             for day, name in statutory_holidays(year).items()
             if today <= day <= horizon
         }
-        for day, name in admin_holidays(db).items():
+        for day, name in admin_holidays(db, now).items():
             if day >= today:
                 days[day] = (name, "admin")
         return {
@@ -438,10 +440,11 @@ class BlendOrderController:
     def admin_add_holiday(self, db: Session, request: AdminHolidayRequest, current_user: dict):
         """Close a day to deliveries, and move every kit already due on it."""
         try:
-            today = to_local(datetime.utcnow()).date()
+            now = datetime.utcnow()
+            today = to_local(now).date()
             if request.holiday_date < today:
                 return _failure("That date has passed.", status.HTTP_400_BAD_REQUEST)
-            already = closed_because(request.holiday_date, admin_holidays(db))
+            already = closed_because(request.holiday_date, admin_holidays(db, now))
             if already:
                 return _failure(
                     f"{request.holiday_date:%a %d %b} is already closed ({already}).",
@@ -450,7 +453,7 @@ class BlendOrderController:
 
             db.add(DeliveryHolidayModel(holiday_date=request.holiday_date, name=request.name.strip()))
             db.flush()
-            moved = self._reschedule_from(db, request.holiday_date)
+            moved = self._reschedule_from(db, request.holiday_date, now)
             db.commit()
 
             for order in moved:
@@ -488,13 +491,13 @@ class BlendOrderController:
             return _failure(str(e), status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @staticmethod
-    def _reschedule_from(db: Session, closed_day) -> list:
+    def _reschedule_from(db: Session, closed_day, now: datetime) -> list:
         """Move confirmed orders due on ``closed_day`` to the next delivery day.
 
         Orders already out for delivery are left alone: the van has them, and
         what happens next is a call for whoever is driving it.
         """
-        extra = admin_holidays(db)
+        extra = admin_holidays(db, now)
         due = slot_on(closed_day)  # the window it had, ignoring the new holiday
         orders = (
             db.query(BlendOrderModel)
