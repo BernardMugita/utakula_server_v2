@@ -19,6 +19,7 @@ is the one that would be prescribed, allergy swaps included.
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
@@ -40,6 +41,7 @@ from controllers.helpers.blend_delivery import (
 from controllers.helpers.blend_kit import Kit, pack_kit
 from controllers.helpers.blend_notifications import notify_order
 from controllers.helpers.blend_orders import admin_holidays
+from controllers.helpers.feature_access import is_admin
 from controllers.payment_controller import QUERY_AFTER, PaymentController
 from models.blend_order_model import BlendOrderModel
 from models.delivery_holiday_model import DeliveryHolidayModel
@@ -68,6 +70,27 @@ _TRANSITIONS = {
 
 # Paid and not yet in the customer's hands: the packing and delivery queue.
 _OPEN = (BlendOrderStatus.CONFIRMED, BlendOrderStatus.OUT_FOR_DELIVERY)
+
+
+def ordering_open(role: Optional[str] = None) -> bool:
+    """Whether a new kit may be quoted or bought.
+
+    Off until deliveries can be fulfilled: set ``BLEND_ORDERS_ENABLED=true`` to
+    open it. Admins are let through regardless, so the flow can be tried end to
+    end before customers see it. Orders already placed are unaffected: they can
+    still be read, paid for and walked through delivery.
+    """
+    if is_admin(role):
+        return True
+    return os.getenv("BLEND_ORDERS_ENABLED", "").strip().lower() in ("1", "true", "yes")
+
+
+def _coming_soon() -> JSONResponse:
+    return _failure(
+        "Ordering a kit is coming soon. Until then, the card tells you how to make it yourself.",
+        status.HTTP_403_FORBIDDEN,
+        payload={"coming_soon": True},
+    )
 
 
 def _failure(message: str, code: int, payload=None) -> JSONResponse:
@@ -127,6 +150,8 @@ class BlendOrderController:
     # ── Quote ────────────────────────────────────────────────────────────────
 
     def quote(self, db: Session, request: BlendOrderQuoteRequest, current_user: dict):
+        if not ordering_open(current_user.get("role")):
+            return _coming_soon()
         try:
             prepared = self._prepare(db, request, current_user["user_id"])
             if isinstance(prepared, JSONResponse):
@@ -168,6 +193,8 @@ class BlendOrderController:
     async def checkout(
         self, db: Session, request: BlendOrderCheckoutRequest, current_user: dict
     ):
+        if not ordering_open(current_user.get("role")):
+            return _coming_soon()
         user_id = str(current_user["user_id"])
 
         try:

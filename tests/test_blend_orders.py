@@ -218,6 +218,12 @@ def daraja(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def ordering_open(monkeypatch):
+    """The suite exercises the live flow; the coming-soon gate has its own tests."""
+    monkeypatch.setenv("BLEND_ORDERS_ENABLED", "true")
+
+
+@pytest.fixture(autouse=True)
 def pushes(monkeypatch):
     """Every push the code under test sends, as (user_id, title, body)."""
     sent = []
@@ -257,6 +263,23 @@ def test_quote_splits_the_kit_and_prices_it(db, kiini):
     assert {i["name"]: i["grams"] for i in quote["buy_fresh"]} == {"Banana": 100, "Whole Milk": 200}
     assert quote["amount"] == 450
     assert quote["delivery_estimate"].endswith("12:00–20:00")
+
+
+def test_ordering_is_coming_soon_until_switched_on(db, kiini, daraja, monkeypatch):
+    monkeypatch.delenv("BLEND_ORDERS_ENABLED")
+    code, body = body_of(orders.quote(db, BlendOrderQuoteRequest(blend_food_id=kiini.id, slot="post"), USER))
+    assert code == 403
+    assert body["payload"] == {"coming_soon": True}
+    code, body = place(db, kiini)
+    assert code == 403
+    assert daraja.pushes == []
+    assert db.query(BlendOrderModel).count() == 0
+
+
+def test_admins_can_order_before_launch(db, kiini, daraja, monkeypatch):
+    monkeypatch.delenv("BLEND_ORDERS_ENABLED")
+    code, _ = body_of(orders.quote(db, BlendOrderQuoteRequest(blend_food_id=kiini.id, slot="post"), ADMIN))
+    assert code == 200
 
 
 def test_a_blend_without_a_price_cannot_be_ordered(db, kiini, daraja):
@@ -541,6 +564,7 @@ def test_a_failed_push_does_not_fail_the_payment(db, kiini, daraja, monkeypatch)
         raise RuntimeError("FCM down")
     import firebase_admin.messaging as messaging
     monkeypatch.undo()  # drop the recording stub; use the real sender
+    monkeypatch.setenv("BLEND_ORDERS_ENABLED", "true")
     monkeypatch.setattr(messaging, "send", boom)
     monkeypatch.setattr(mpesa_client, "stk_push", daraja.stk_push)
     monkeypatch.setattr(mpesa_client, "load_config", lambda: types.SimpleNamespace(callback_token=TOKEN))
