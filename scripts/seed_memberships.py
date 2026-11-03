@@ -3,8 +3,13 @@ Run this script once to create the initial PLUS and ELITE membership tiers.
 Usage: python scripts/seed_memberships.py
 """
 
-from sqlalchemy.orm import Session
-from connect import SessionLocal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sqlalchemy.orm import Session  # noqa: E402
+from connect import SessionLocal  # noqa: E402
 from models.membership_model import MembershipModel
 from utils.enums import MembershipType, BillingCycle
 

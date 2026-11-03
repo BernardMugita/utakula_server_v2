@@ -1,0 +1,7001 @@
+{
+  "foods": [
+    {
+      "id": "e6ef0e99-633f-46ba-be55-68c2bd3c08d2",
+      "name": "Apple",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "apple.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 52,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 1.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 14.0,
+            "calories": 56.0
+          }
+        }
+      }
+    },
+    {
+      "id": "58f38623-d892-48f8-9e6e-f9f0767e7285",
+      "name": "Arrow Roots (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "arrow-roots.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 112,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 4.1,
+            "calories": 8.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.2,
+            "calories": 5.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 26.0,
+            "calories": 104.0
+          }
+        }
+      }
+    },
+    {
+      "id": "157678ab-4ffb-44ea-9144-aea39fb756bf",
+      "name": "Avocado",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "avocado.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 160,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 14.7,
+            "calories": 132.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 6.7,
+            "calories": 13.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 8.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.5,
+            "calories": 34.0
+          }
+        }
+      }
+    },
+    {
+      "id": "620fea10-352f-437d-bb95-7f1065d93363",
+      "name": "Bacon (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "bacon.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 541,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 42.0,
+            "calories": 378.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 37.0,
+            "calories": 148.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 1.4,
+            "calories": 6.0
+          }
+        }
+      }
+    },
+    {
+      "id": "18b8f2ca-b633-45c0-a458-1477239e01ca",
+      "name": "Baking Powder",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "baking-powder.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "956ed570-e5fb-46f2-b511-18a540bdf926",
+      "name": "Banana",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "banana.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 89,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.6,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 4.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 23.0,
+            "calories": 92.0
+          }
+        }
+      }
+    },
+    {
+      "id": "8bbfe5fe-034d-4480-8548-814e43f642f4",
+      "name": "Beef (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "meat.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "gluten_free",
+        "dairy_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease",
+        "lactose_intolerance"
+      ],
+      "calories": {
+        "total": 250,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 15.0,
+            "calories": 135.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 26.0,
+            "calories": 104.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "9d94767c-8056-454b-8b86-4ab581b0131b",
+      "name": "Beef (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "beef-raw.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 250,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 15.0,
+            "calories": 135
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 26.0,
+            "calories": 104
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "726e73bb-d320-44e1-9a9c-37401ec8bcec",
+      "name": "Bhajia (Potato Fritters)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "bhajia.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 245,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 11.0,
+            "calories": 99.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 5.2,
+            "calories": 21.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 32.0,
+            "calories": 128.0
+          }
+        }
+      }
+    },
+    {
+      "id": "692f60c7-c361-437f-ab37-a482799a10eb",
+      "name": "Black Coffee",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "coffee.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 2,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 1.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "8cb0fc9b-d677-449b-b455-69c3c5cd8451",
+      "name": "Blueberries",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "blueberries.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": "fruit",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 57,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 14.5,
+            "calories": 58
+          }
+        }
+      }
+    },
+    {
+      "id": "f8c038a7-15f8-4eb9-b0bb-11d17d151b38",
+      "name": "Blueberry Muffin",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "muffin.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat",
+        "dairy",
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 337,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 12.5,
+            "calories": 113.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.7,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 6.8,
+            "calories": 27.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 50.0,
+            "calories": 200.0
+          }
+        }
+      }
+    },
+    {
+      "id": "44e2c698-f32d-483d-87dc-66e742c43eaf",
+      "name": "Butter",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "butter.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 717,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 81.1,
+            "calories": 730
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 4
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "39ba9735-1dae-4e0b-9122-40d1a0e1d894",
+      "name": "Cabbage (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cabbage.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.3,
+            "calories": 5.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 5.5,
+            "calories": 22.0
+          }
+        }
+      }
+    },
+    {
+      "id": "920f125a-fbc4-4f7b-9ef3-1acff2cedeb7",
+      "name": "Cardamom",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cardamom.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "36c7f8ca-1181-473e-84e8-cc7c4c48cebe",
+      "name": "Carrots (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "carrots.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 35,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 6.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 3.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.2,
+            "calories": 33.0
+          }
+        }
+      }
+    },
+    {
+      "id": "2223a835-140b-4140-9612-a17138b862b1",
+      "name": "Cassava (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cassava.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 160,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.4,
+            "calories": 6.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 38.1,
+            "calories": 152.0
+          }
+        }
+      }
+    },
+    {
+      "id": "d8b838ec-5b72-439b-86ad-a8c54b01739a",
+      "name": "Chai (Kenyan Spiced Tea with Milk)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chai.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 65,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 14.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 10.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 10.5,
+            "calories": 42.0
+          }
+        }
+      }
+    },
+    {
+      "id": "502a6648-6c95-4926-98a3-b6c1e948b5c5",
+      "name": "Chia Seeds",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chia-seeds.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 486,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 30.7,
+            "calories": 276
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 34.4,
+            "calories": 69
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 16.5,
+            "calories": 66
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 42.1,
+            "calories": 168
+          }
+        }
+      }
+    },
+    {
+      "id": "3e42bdb7-eb33-487c-a1bb-3503168bb101",
+      "name": "Chicken (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chicken-raw.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 143,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 6.2,
+            "calories": 56
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 21.4,
+            "calories": 86
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "2993e63f-4d69-4484-bed4-a85c93cd47c1",
+      "name": "Chilli",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chilli.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 40,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.9,
+            "calories": 8
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.8,
+            "calories": 35
+          }
+        }
+      }
+    },
+    {
+      "id": "651c62bc-fc11-464e-85cd-76ba5df78bda",
+      "name": "Chips Mayai (French Fries Omelette)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chips-mayai.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 365,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 16.0,
+            "calories": 144.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.2,
+            "calories": 6.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 14.5,
+            "calories": 58.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 42.0,
+            "calories": 168.0
+          }
+        }
+      }
+    },
+    {
+      "id": "1626edbb-d77f-4c08-8ffe-7785a3ddafcc",
+      "name": "Cinnamon",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cinnamon.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "2d68ce5d-3259-47ab-8bc8-b0b5bd736c6e",
+      "name": "Cinnamon Roll",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cinnamon-rolls.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat",
+        "dairy",
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 286,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 12.0,
+            "calories": 108.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.5,
+            "calories": 18.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 47.0,
+            "calories": 188.0
+          }
+        }
+      }
+    },
+    {
+      "id": "079b7739-b7af-4e92-b89b-6a43b868f8f2",
+      "name": "Coconut Milk",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "coconut-milk.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 230,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 23.8,
+            "calories": 214
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.3,
+            "calories": 9
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 5.5,
+            "calories": 22
+          }
+        }
+      }
+    },
+    {
+      "id": "39f595b1-646f-4388-8be7-2d4207e78fe1",
+      "name": "Coconut Water",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "coconut-water.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": "beverage",
+      "is_plannable": false,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 19,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 2
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.7,
+            "calories": 15
+          }
+        }
+      }
+    },
+    {
+      "id": "d244d8c2-2656-45f9-9f06-b53676e3fda3",
+      "name": "Cooking Oil",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cooking-oil.png",
+      "macro_nutrient": "Fat",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 884,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 100.0,
+            "calories": 900
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "cf3dc941-7c48-4f23-8818-1ba6c9554ae5",
+      "name": "Coriander (Dhania)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "dhania.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 4
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.8,
+            "calories": 6
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.1,
+            "calories": 8
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.7,
+            "calories": 15
+          }
+        }
+      }
+    },
+    {
+      "id": "235e4e65-cbc3-4701-b1ae-25a316d7b82b",
+      "name": "Cowpeas (Black-eyed Peas, Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cowpeas.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 116,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 6.5,
+            "calories": 13.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.7,
+            "calories": 31.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 20.8,
+            "calories": 83.0
+          }
+        }
+      }
+    },
+    {
+      "id": "f1787c02-1907-4de5-a39a-69a8125173ba",
+      "name": "Cowpeas (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cowpeas-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 336,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.3,
+            "calories": 12
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.6,
+            "calories": 21
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 23.5,
+            "calories": 94
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 60.0,
+            "calories": 240
+          }
+        }
+      }
+    },
+    {
+      "id": "55df1cee-9784-4103-b687-34fc7f92bac8",
+      "name": "Croissant",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "croissant.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat",
+        "dairy",
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 231,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 12.0,
+            "calories": 108.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.6,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.9,
+            "calories": 20.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 26.0,
+            "calories": 104.0
+          }
+        }
+      }
+    },
+    {
+      "id": "69a0aeaa-3b77-43a4-ae28-3347e887b30a",
+      "name": "Cucumber (Fresh)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "cucumber.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 15,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 1.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.6,
+            "calories": 14.0
+          }
+        }
+      }
+    },
+    {
+      "id": "8d4fe485-e973-4f70-be79-e1816d54f3de",
+      "name": "Dried Dates",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "dried-dates.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": "fruit",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 282,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.0,
+            "calories": 16
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 10
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 75.0,
+            "calories": 300
+          }
+        }
+      }
+    },
+    {
+      "id": "449f29d8-32bc-4925-bbce-2c8db95f0fb5",
+      "name": "Eggs",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "eggs.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 143,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 9.5,
+            "calories": 86
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 12.6,
+            "calories": 50
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "ba9306d4-8462-42d6-aebc-aa18466d6149",
+      "name": "Eggs (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "eggs.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 155,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 10.6,
+            "calories": 95.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 12.6,
+            "calories": 50.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 4.0
+          }
+        }
+      }
+    },
+    {
+      "id": "c466c5ba-0d91-4947-b318-f0095d0131b4",
+      "name": "Ginger",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "ginger.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": true,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 80,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 7
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 7
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 17.8,
+            "calories": 71
+          }
+        }
+      }
+    },
+    {
+      "id": "0b6f2ff7-44f1-481d-9f14-19b64ec444d4",
+      "name": "Githeri (Maize & Beans)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "githeri.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "dairy_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease",
+        "lactose_intolerance"
+      ],
+      "calories": {
+        "total": 140,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 14.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 5.0,
+            "calories": 10.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 6.5,
+            "calories": 26.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 25.0,
+            "calories": 100.0
+          }
+        }
+      }
+    },
+    {
+      "id": "50d6c0ca-a200-4ca1-a269-f4e9829e900b",
+      "name": "Goat Meat (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "goat-raw.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 109,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 2.3,
+            "calories": 21
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 20.6,
+            "calories": 82
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "09999d89-5017-4fc6-a098-b00af1afafd7",
+      "name": "Gram Flour (Besan)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "gram-flour.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 387,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 6.7,
+            "calories": 60
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.8,
+            "calories": 22
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 22.4,
+            "calories": 90
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 57.8,
+            "calories": 231
+          }
+        }
+      }
+    },
+    {
+      "id": "9eff38ef-d1cf-446e-a237-422a0d13effc",
+      "name": "Green Maize (Fresh)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "green-maize.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 86,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.4,
+            "calories": 13
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 13
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 19.0,
+            "calories": 76
+          }
+        }
+      }
+    },
+    {
+      "id": "a3fd0132-3722-48d6-a921-0b02973c6106",
+      "name": "Green Peas (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "green-peas.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 84,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 5.5,
+            "calories": 11.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 5.4,
+            "calories": 22.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 15.6,
+            "calories": 62.0
+          }
+        }
+      }
+    },
+    {
+      "id": "6d96211e-57b7-4fe1-bd19-b2e8df688f6f",
+      "name": "Green Peas (Fresh)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "green-peas.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 81,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 5.7,
+            "calories": 11
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 5.4,
+            "calories": 22
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 14.5,
+            "calories": 58
+          }
+        }
+      }
+    },
+    {
+      "id": "4b17dd85-5690-49f6-8cbb-bd28e489dde1",
+      "name": "Groundnuts (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "groundnuts.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "peanuts"
+      ],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 318,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 22.0,
+            "calories": 198.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 6.0,
+            "calories": 12.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 13.5,
+            "calories": 54.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 21.3,
+            "calories": 85.0
+          }
+        }
+      }
+    },
+    {
+      "id": "535e1fc7-4e64-4651-9de7-42095fa8f9c0",
+      "name": "Groundnuts (Roasted)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "groundnuts-roasted.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "peanuts"
+      ],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 585,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 49.2,
+            "calories": 443
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.5,
+            "calories": 17
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 25.8,
+            "calories": 103
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 16.1,
+            "calories": 64
+          }
+        }
+      }
+    },
+    {
+      "id": "d3bf37ed-587e-40f1-b897-a90aca9efa8b",
+      "name": "Guava",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "guava.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 68,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.0,
+            "calories": 9.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 5.4,
+            "calories": 11.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.6,
+            "calories": 10.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 14.3,
+            "calories": 57.0
+          }
+        }
+      }
+    },
+    {
+      "id": "d62b4bd1-1c89-46c2-b057-d8b0192ad349",
+      "name": "Honey",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "honey.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 304,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 1
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 82.4,
+            "calories": 330
+          }
+        }
+      }
+    },
+    {
+      "id": "113525bf-3850-4575-a8f8-1f9c0415ef5b",
+      "name": "Irio (Mashed Potatoes with Peas and Corn)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "irio.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 127,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 5.0,
+            "calories": 45.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 6.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.0,
+            "calories": 16.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 17.0,
+            "calories": 68.0
+          }
+        }
+      }
+    },
+    {
+      "id": "129ea8f0-b6e7-492b-8b64-b49ba736838a",
+      "name": "Kachumbari (Tomato Onion Salad)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "kachumbari.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SIDE_DISH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 35,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.2,
+            "calories": 5.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 7.8,
+            "calories": 31.0
+          }
+        }
+      }
+    },
+    {
+      "id": "f4330926-b552-4268-ada9-f159b3e24003",
+      "name": "Kale (Sukuma Wiki)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "kales.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "dairy_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease",
+        "lactose_intolerance"
+      ],
+      "calories": {
+        "total": 28,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.9,
+            "calories": 8.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 5.6,
+            "calories": 22.0
+          }
+        }
+      }
+    },
+    {
+      "id": "828bc3f5-c3e0-46a0-93b5-131c67ff6f4d",
+      "name": "Kidney Beans (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "beans.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 127,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 6.4,
+            "calories": 13.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 8.7,
+            "calories": 35.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 22.8,
+            "calories": 91.0
+          }
+        }
+      }
+    },
+    {
+      "id": "6d84a4d7-e093-4605-bf3a-08289861d3c6",
+      "name": "Kidney Beans (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "kidney-beans-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 333,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 7
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 24.9,
+            "calories": 50
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 23.6,
+            "calories": 94
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 60.0,
+            "calories": 240
+          }
+        }
+      }
+    },
+    {
+      "id": "90c5b8a6-117c-4577-859a-e284374873a0",
+      "name": "Kiini",
+      "swahili_name": "the core",
+      "description": "Everyday pre/post-workout core blend for maintenance and general athletic activity.",
+      "image_url": "kiini-blend.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 375,
+      "role": "blend",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": "358.00",
+      "allergens": [
+        "dairy",
+        "peanuts"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 520,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 16.8,
+            "calories": 151.3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.6,
+            "calories": 15.2
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 22.9,
+            "calories": 91.8
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 74.2,
+            "calories": 296.8
+          }
+        }
+      }
+    },
+    {
+      "id": "85e70f45-c8f3-4f26-8b32-c967cf9b5ef9",
+      "name": "Kuku (Chicken Grilled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "chicken.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol"
+      ],
+      "calories": {
+        "total": 165,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.6,
+            "calories": 32.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 31.0,
+            "calories": 124.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "35adf5f4-56cf-4be0-a476-598a996f9ef6",
+      "name": "Kunde (Cowpea Leaves)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "kunde.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 42,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.8,
+            "calories": 11.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 7.6,
+            "calories": 30.0
+          }
+        }
+      }
+    },
+    {
+      "id": "f604922e-ae32-43a7-845c-37d6787411c1",
+      "name": "Kunde (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "kunde-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 44,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 6
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.7,
+            "calories": 19
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.0,
+            "calories": 32
+          }
+        }
+      }
+    },
+    {
+      "id": "e4ed269b-6eb9-44de-8dc0-9f4b808b0883",
+      "name": "Lemon",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "lemon.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": "fruit",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 29,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.8,
+            "calories": 6
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 4
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 9.3,
+            "calories": 37
+          }
+        }
+      }
+    },
+    {
+      "id": "901910e0-60e9-410e-9ceb-471b58ed3c87",
+      "name": "Lentils (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "lentils.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 116,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.9,
+            "calories": 16.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 9.0,
+            "calories": 36.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 20.1,
+            "calories": 80.0
+          }
+        }
+      }
+    },
+    {
+      "id": "473dccbb-31b9-4517-84c1-131ba070f72f",
+      "name": "Lentils (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "lentils-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 352,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 10
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.7,
+            "calories": 21
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 24.6,
+            "calories": 98
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 63.4,
+            "calories": 254
+          }
+        }
+      }
+    },
+    {
+      "id": "c92ea384-be01-4f50-84a1-0da0da7891da",
+      "name": "Madafu (Coconut Water)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "madafu.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 19,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 2.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.7,
+            "calories": 15.0
+          }
+        }
+      }
+    },
+    {
+      "id": "4558989e-38a0-4ca6-b993-3f9e6ec489a8",
+      "name": "Mahamri (Coconut Doughnut)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mahamri.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 315,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 12.5,
+            "calories": 113.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 6.2,
+            "calories": 25.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 45.0,
+            "calories": 180.0
+          }
+        }
+      }
+    },
+    {
+      "id": "36008853-461a-40e1-8ee2-a80caaaa35b6",
+      "name": "Maharagwe (Red Beans)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "maharagwe.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 127,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 6.4,
+            "calories": 13.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 8.7,
+            "calories": 35.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 22.8,
+            "calories": 91.0
+          }
+        }
+      }
+    },
+    {
+      "id": "d0942969-66ea-41ce-ad1b-bab06cc0ad25",
+      "name": "Maize (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "boiled-maize.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 96,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 14.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.4,
+            "calories": 14.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 21.0,
+            "calories": 84.0
+          }
+        }
+      }
+    },
+    {
+      "id": "cdf4b1fe-18bf-4681-8a3e-10b19019b31d",
+      "name": "Maize (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "dry-maize.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 365,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 4.7,
+            "calories": 42
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.3,
+            "calories": 15
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 9.4,
+            "calories": 38
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 74.0,
+            "calories": 296
+          }
+        }
+      }
+    },
+    {
+      "id": "e53d599f-8310-4e9f-b7b2-50f9d362778f",
+      "name": "Maize Flour (Unga)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "maize-flour.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 361,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.9,
+            "calories": 35
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.3,
+            "calories": 15
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 6.9,
+            "calories": 28
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 76.9,
+            "calories": 308
+          }
+        }
+      }
+    },
+    {
+      "id": "4f0e6765-e593-44ed-83cb-87b13d20129a",
+      "name": "Managu (African Nightshade)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "managu.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 36,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.8,
+            "calories": 6.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.2,
+            "calories": 13.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 6.2,
+            "calories": 25.0
+          }
+        }
+      }
+    },
+    {
+      "id": "3fd66781-2e20-41da-8059-ca53b033d771",
+      "name": "Managu (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "managu-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 40,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.6,
+            "calories": 5
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 5
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.6,
+            "calories": 18
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 6.0,
+            "calories": 24
+          }
+        }
+      }
+    },
+    {
+      "id": "54de255c-e6ff-4281-9257-fcc65fc32ae2",
+      "name": "Mandazi",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mandazi.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 320,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 10.3,
+            "calories": 93.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.6,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.7,
+            "calories": 31.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 48.0,
+            "calories": 192.0
+          }
+        }
+      }
+    },
+    {
+      "id": "7ba3423e-e96f-4a47-98e6-4327c738d29b",
+      "name": "Mango",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mango.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 60,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.6,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 3.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 15.0,
+            "calories": 60.0
+          }
+        }
+      }
+    },
+    {
+      "id": "a9ac0b61-c279-43eb-8357-69504f6d02a6",
+      "name": "Mango Juice",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mango-juice.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 54,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 2.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 13.0,
+            "calories": 52.0
+          }
+        }
+      }
+    },
+    {
+      "id": "6f09fe6c-d904-4b30-88ca-ccf5de564b52",
+      "name": "Matoke (Plantain)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "matoke.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 122,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.3,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.3,
+            "calories": 5.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 31.9,
+            "calories": 128.0
+          }
+        }
+      }
+    },
+    {
+      "id": "588b3175-604f-4b1a-91ac-dcee6855e1b6",
+      "name": "Matumbo (Tripe Stew)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "matumbo.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "halal"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension"
+      ],
+      "calories": {
+        "total": 94,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 23.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 18.0,
+            "calories": 72.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "b55bfc8f-ceef-40b4-8b21-e6c4deb4568d",
+      "name": "Mchicha (African Spinach)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mchicha.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.9,
+            "calories": 12.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.6,
+            "calories": 14.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e539c7c6-7804-4f10-a013-97ddcf5ac203",
+      "name": "Mchicha (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mchicha-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 10
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 4.0,
+            "calories": 16
+          }
+        }
+      }
+    },
+    {
+      "id": "79654c87-8a40-4b37-b7fb-fb9735c45707",
+      "name": "Millet Flour",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "millet-flour.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 378,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 4.2,
+            "calories": 38
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.5,
+            "calories": 17
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 11.0,
+            "calories": 44
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 73.0,
+            "calories": 292
+          }
+        }
+      }
+    },
+    {
+      "id": "d68bbd6a-d181-4ba7-894a-c68c3abc0afd",
+      "name": "Mizani",
+      "swahili_name": "the scale",
+      "description": "Post-workout blend for weight loss. Keeps protein near 0.3g/kg in caloric deficit with high fiber for satiety.",
+      "image_url": "mizani-blend.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 386,
+      "role": "blend",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": "400.00",
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 393,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 5.4,
+            "calories": 48.5
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.6,
+            "calories": 15.3
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 23.7,
+            "calories": 94.8
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 61.3,
+            "calories": 245.1
+          }
+        }
+      }
+    },
+    {
+      "id": "0a9b8297-4911-4e01-a71f-c06999affdf1",
+      "name": "Mkate Mayai (Egg Bread)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mkate-mayai.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat",
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 290,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 11.0,
+            "calories": 99.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 12.5,
+            "calories": 50.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 35.0,
+            "calories": 140.0
+          }
+        }
+      }
+    },
+    {
+      "id": "06298d8f-6895-4f65-9324-534b249867a0",
+      "name": "Mkate wa Kumimina (Coastal Bread)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mkate-wa-kumimina.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 280,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 4.8,
+            "calories": 43.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.5,
+            "calories": 30.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 52.0,
+            "calories": 208.0
+          }
+        }
+      }
+    },
+    {
+      "id": "aa15b13b-99b9-4e9d-8257-afa91aaf33d7",
+      "name": "Mukimo",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mukimo.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 130,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 18.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 7.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.5,
+            "calories": 18.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 24.0,
+            "calories": 96.0
+          }
+        }
+      }
+    },
+    {
+      "id": "cb9c644a-acdc-4be8-98f9-13be96613afd",
+      "name": "Mursik (Fermented Milk)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mursik.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 60,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.2,
+            "calories": 29.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 13.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.8,
+            "calories": 15.0
+          }
+        }
+      }
+    },
+    {
+      "id": "a573d9e1-23f2-403d-aa98-6e85fa44edf1",
+      "name": "Mushrooms (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mushrooms.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 28,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 9.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 5.3,
+            "calories": 21.0
+          }
+        }
+      }
+    },
+    {
+      "id": "ec59ee2e-32bf-4bd3-92b4-ac0178fe3fe8",
+      "name": "Mutura (Kenyan Sausage)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "mutura.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 285,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 18.0,
+            "calories": 162.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.2,
+            "calories": 2.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 22.0,
+            "calories": 88.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.0,
+            "calories": 32.0
+          }
+        }
+      }
+    },
+    {
+      "id": "3893bdb6-d83f-49f8-97b1-a9118d22725a",
+      "name": "Mwendo",
+      "swahili_name": "pace",
+      "description": "Pre-workout blend for endurance. High carb, fat-free, low fiber for rapid gastric emptying.",
+      "image_url": "mwendo-blend.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 476,
+      "role": "blend",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": "358.00",
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [
+        "hypertension"
+      ],
+      "calories": {
+        "total": 402,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 27.3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.4,
+            "calories": 14.9
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 14.2,
+            "calories": 56.7
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 81.8,
+            "calories": 327.2
+          }
+        }
+      }
+    },
+    {
+      "id": "e879d5ac-46a3-45a7-b5dc-b2a781b97ffc",
+      "name": "Ndengu (Green Grams, Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "ndengu-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 347,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.2,
+            "calories": 11
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 16.3,
+            "calories": 33
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 23.9,
+            "calories": 96
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 62.6,
+            "calories": 250
+          }
+        }
+      }
+    },
+    {
+      "id": "50af8118-1ceb-438a-8684-0700d8a0b54b",
+      "name": "Ndengu (Green Grams/Mung Beans)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "ndengu.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 105,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 7.6,
+            "calories": 15.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.0,
+            "calories": 28.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 19.2,
+            "calories": 77.0
+          }
+        }
+      }
+    },
+    {
+      "id": "b918bd62-a231-4cab-961e-c772b08d8e46",
+      "name": "Nduma (Arrowroot)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "nduma.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 65,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.3,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.2,
+            "calories": 17.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 13.4,
+            "calories": 54.0
+          }
+        }
+      }
+    },
+    {
+      "id": "6bd94b9e-217a-445b-bddb-258b5b92d2e3",
+      "name": "Nguvu",
+      "swahili_name": "strength",
+      "description": "Post-workout recovery blend for muscle gain. High protein (30g) and slow/fast amino acid release.",
+      "image_url": "nguvu-blend.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 450,
+      "role": "blend",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": "358.00",
+      "allergens": [
+        "dairy",
+        "peanuts"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 650,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 21.4,
+            "calories": 192.2
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.6,
+            "calories": 17.1
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 30.4,
+            "calories": 121.5
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 90.0,
+            "calories": 360.0
+          }
+        }
+      }
+    },
+    {
+      "id": "af5516b4-409c-4e50-a95f-33ad802bf61c",
+      "name": "Njahi (Black Beans, Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "njahi-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 341,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.4,
+            "calories": 13
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 15.5,
+            "calories": 31
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 21.6,
+            "calories": 86
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 62.4,
+            "calories": 250
+          }
+        }
+      }
+    },
+    {
+      "id": "d1c185ef-e11d-487f-9243-add45f7fe37c",
+      "name": "Njahi (Black Beans)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "njahi.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 132,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 5.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.7,
+            "calories": 17.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 8.9,
+            "calories": 36.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 23.7,
+            "calories": 95.0
+          }
+        }
+      }
+    },
+    {
+      "id": "1a10ff92-134b-4eff-9d7e-448a489d504f",
+      "name": "Nyama Choma (Goat)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "nyama-choma.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "halal"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension"
+      ],
+      "calories": {
+        "total": 143,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 27.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 27.1,
+            "calories": 108.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "54baa8bc-69be-4165-beb8-9df8b9f638ba",
+      "name": "Omena (Silver Cyprinid)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "omena.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "fish"
+      ],
+      "dietary_tags": [
+        "pescatarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension"
+      ],
+      "calories": {
+        "total": 210,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 10.0,
+            "calories": 90.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 29.0,
+            "calories": 116.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "5776bfd7-6ad2-4154-8f32-fe17aa7ec7d2",
+      "name": "Onion",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "onion.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 40,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.7,
+            "calories": 3
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.1,
+            "calories": 4
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 9.3,
+            "calories": 37
+          }
+        }
+      }
+    },
+    {
+      "id": "0d64c4e5-714a-4fe2-a647-90bec45a8df3",
+      "name": "Orange",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "orange.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 47,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 4.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 12.0,
+            "calories": 48.0
+          }
+        }
+      }
+    },
+    {
+      "id": "27279d39-72da-4206-805b-f98ad00c163d",
+      "name": "Orange Juice",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "orange-juice.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 45,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 3.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 10.4,
+            "calories": 42.0
+          }
+        }
+      }
+    },
+    {
+      "id": "ca94e679-8fbf-4aa1-895a-cafdae9c8eaf",
+      "name": "Papaya (Pawpaw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "papaya.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 43,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.7,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 2.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 10.8,
+            "calories": 43.0
+          }
+        }
+      }
+    },
+    {
+      "id": "deb7aa29-1ed7-4e0f-b6a7-1f0e991dd903",
+      "name": "Passion Fruit",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "passion-fruit.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 97,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 6.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.4,
+            "calories": 21.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 9.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 23.4,
+            "calories": 94.0
+          }
+        }
+      }
+    },
+    {
+      "id": "354c46c0-634d-468d-89aa-6aea18eebcfc",
+      "name": "Peanuts (Roasted)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "peanuts.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "peanuts"
+      ],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 567,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 49.2,
+            "calories": 443.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 8.5,
+            "calories": 17.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 25.8,
+            "calories": 103.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 16.1,
+            "calories": 64.0
+          }
+        }
+      }
+    },
+    {
+      "id": "8fe211e2-10a7-4024-bbb7-ad16d9ab285c",
+      "name": "Pilau (Spiced Rice)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "pilau.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "dairy_free"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease",
+        "lactose_intolerance"
+      ],
+      "calories": {
+        "total": 150,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 32.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 2.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 14.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 28.0,
+            "calories": 112.0
+          }
+        }
+      }
+    },
+    {
+      "id": "31c11c2f-bb76-4901-bde6-78e83283bed6",
+      "name": "Pilau Masala",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "pilau-masala.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "e2a2ee5d-839e-4924-8dd6-f785b7aac5fb",
+      "name": "Pineapple (Fresh)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "pineapple.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "hypertension",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 50,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.4,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 2.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 13.1,
+            "calories": 52.0
+          }
+        }
+      }
+    },
+    {
+      "id": "19fc95cb-76f1-4ec8-8682-bfbed19f1593",
+      "name": "Potato (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "potato.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 87,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.9,
+            "calories": 8.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 20.1,
+            "calories": 80.0
+          }
+        }
+      }
+    },
+    {
+      "id": "8e044cfc-96e1-4484-a849-c313d0179d2a",
+      "name": "Potatoes (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "potatoes-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 77,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 8
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 17.5,
+            "calories": 70
+          }
+        }
+      }
+    },
+    {
+      "id": "a8359393-bc88-4085-90a1-dbe47ae50d10",
+      "name": "Pumpkin (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "pumpkin.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 26,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 1.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.0,
+            "calories": 4.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 6.5,
+            "calories": 26.0
+          }
+        }
+      }
+    },
+    {
+      "id": "bb65296b-739d-4191-8794-be2d42467196",
+      "name": "Red Beans (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "red-beans-dry.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 333,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 7
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 24.9,
+            "calories": 50
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 23.6,
+            "calories": 94
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 60.0,
+            "calories": 240
+          }
+        }
+      }
+    },
+    {
+      "id": "b899690c-822a-4a58-a174-cd6bd5589e86",
+      "name": "Rice (Brown, Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "brown-rice.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 112,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 8.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.6,
+            "calories": 10.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 23.5,
+            "calories": 94.0
+          }
+        }
+      }
+    },
+    {
+      "id": "445937f1-53d3-4372-976d-c4a6165b5fba",
+      "name": "Rice (Brown, Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "brown-rice-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 370,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 2.9,
+            "calories": 26
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 7
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.9,
+            "calories": 32
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 77.2,
+            "calories": 309
+          }
+        }
+      }
+    },
+    {
+      "id": "12a531cc-3067-4615-a626-97a4d932ca8e",
+      "name": "Rice (White, Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "white-rice.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 130,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 1.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.7,
+            "calories": 11.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 28.2,
+            "calories": 113.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e375445d-8ebf-4fea-881d-497dafeec704",
+      "name": "Rice (White, Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "rice-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 365,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.7,
+            "calories": 6
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.3,
+            "calories": 3
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 7.1,
+            "calories": 28
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 80.0,
+            "calories": 320
+          }
+        }
+      }
+    },
+    {
+      "id": "67add2d8-067e-4b92-8b36-b35de7901d30",
+      "name": "Rolled Oats",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "rolled-oats.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 389,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 6.9,
+            "calories": 62
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.6,
+            "calories": 21
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 16.9,
+            "calories": 68
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 66.3,
+            "calories": 265
+          }
+        }
+      }
+    },
+    {
+      "id": "96e1d14c-e1f4-4b0e-a474-77878e65e01e",
+      "name": "Safari",
+      "swahili_name": "the journey",
+      "description": "Post-workout refuel blend for long endurance sessions. High glycogen resynthesis carbohydrate payload.",
+      "image_url": "safari-blend.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 584,
+      "role": "blend",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": "400.00",
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 590,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 9.3,
+            "calories": 83.6
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 10.5,
+            "calories": 21.1
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 24.2,
+            "calories": 96.9
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 109.2,
+            "calories": 436.7
+          }
+        }
+      }
+    },
+    {
+      "id": "0586fa89-05d8-459d-97cf-992f368bd35a",
+      "name": "Salt",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "salt.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "c3e6ee76-ca97-4e8d-bc47-ece38759d361",
+      "name": "Samaki (Fish with Coconut)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "samaki.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "fish"
+      ],
+      "dietary_tags": [
+        "pescatarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension"
+      ],
+      "calories": {
+        "total": 185,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 9.5,
+            "calories": 86.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.5,
+            "calories": 1.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 22.0,
+            "calories": 88.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.2,
+            "calories": 13.0
+          }
+        }
+      }
+    },
+    {
+      "id": "c64f4b06-e937-48c6-b348-37673fd036f9",
+      "name": "Samosa",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "samosa.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 217,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 13.0,
+            "calories": 117.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.6,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 5.4,
+            "calories": 22.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 38.0,
+            "calories": 152.0
+          }
+        }
+      }
+    },
+    {
+      "id": "18030673-0cc6-4c29-a21e-986b1ddfbfec",
+      "name": "Sausage (Pork)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "sausage.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 301,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 27.0,
+            "calories": 243.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 12.0,
+            "calories": 48.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 1.9,
+            "calories": 8.0
+          }
+        }
+      }
+    },
+    {
+      "id": "4c14abf6-0978-4555-bb02-1eeccb724ee4",
+      "name": "Scone",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tea-scones.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat",
+        "dairy",
+        "eggs"
+      ],
+      "dietary_tags": [
+        "vegetarian"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 353,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 14.9,
+            "calories": 134.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.6,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 9.2,
+            "calories": 37.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 45.0,
+            "calories": 180.0
+          }
+        }
+      }
+    },
+    {
+      "id": "3f2d532d-360e-4a82-a51d-ded2b202ec3d",
+      "name": "Skim Milk",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "skim-milk.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": "beverage",
+      "is_plannable": false,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 42,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 14
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 5.0,
+            "calories": 20
+          }
+        }
+      }
+    },
+    {
+      "id": "f83b06b8-2902-40e3-8dad-9f210f5af69a",
+      "name": "Skim Milk Powder",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "skim-milk-powder.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 362,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 7
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 36.2,
+            "calories": 145
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 51.6,
+            "calories": 206
+          }
+        }
+      }
+    },
+    {
+      "id": "67ff1cdb-8223-4da9-8104-1ddc0b98b20a",
+      "name": "Spaghetti (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "spaghetti.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 158,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 8.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 5.8,
+            "calories": 23.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 31.0,
+            "calories": 124.0
+          }
+        }
+      }
+    },
+    {
+      "id": "423fb5b1-1e8a-4f75-8d2b-004a09d4717e",
+      "name": "Spaghetti (Dry)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "spaghetti-dry.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 371,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 14
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.2,
+            "calories": 6
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 13.0,
+            "calories": 52
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 74.7,
+            "calories": 299
+          }
+        }
+      }
+    },
+    {
+      "id": "fa92352f-8c18-47f9-be46-03afd109a790",
+      "name": "Spinach (Cooked)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "spinach.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free",
+        "keto",
+        "paleo"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease",
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.0,
+            "calories": 12.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.8,
+            "calories": 15.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e6b4426d-4cd6-4c88-b8d2-eaf13d3cc7ef",
+      "name": "Spinach (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "spinach-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.9,
+            "calories": 12
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.6,
+            "calories": 14
+          }
+        }
+      }
+    },
+    {
+      "id": "bd4a3f8a-b35c-441f-8088-10a88eda8f34",
+      "name": "Sugar",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "sugar.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 387,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 100.0,
+            "calories": 400
+          }
+        }
+      }
+    },
+    {
+      "id": "7529a19f-da3d-4b7d-b633-dc114212ef95",
+      "name": "Sukuma Wiki (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "sukuma-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 49,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 8
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.6,
+            "calories": 7
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.3,
+            "calories": 17
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 8.8,
+            "calories": 35
+          }
+        }
+      }
+    },
+    {
+      "id": "cbcc8627-cec2-4c8f-80d3-faaa4a5a16ae",
+      "name": "Sweet Potato (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "sweet-potato.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 90,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 7.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.0,
+            "calories": 8.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 20.7,
+            "calories": 83.0
+          }
+        }
+      }
+    },
+    {
+      "id": "89928cff-c930-4ddd-ab05-64a39402f6d1",
+      "name": "Tea Leaves",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tea-leaves.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": "beverage",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "4d24ec8c-6ac3-4974-a75d-28b91994cdb5",
+      "name": "Tea with Milk",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tea.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 10,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 4.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 2.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 6.0
+          }
+        }
+      }
+    },
+    {
+      "id": "63bf9110-a547-414b-8e0c-cbdf856cf43b",
+      "name": "Terere (Amaranth Leaves)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "terere.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.1,
+            "calories": 4.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 10.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 4.0,
+            "calories": 16.0
+          }
+        }
+      }
+    },
+    {
+      "id": "1230881c-a844-45b7-892c-4de90d9a4d74",
+      "name": "Terere (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "terere-raw.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 23,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.3,
+            "calories": 3
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 4
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.5,
+            "calories": 10
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 4.0,
+            "calories": 16
+          }
+        }
+      }
+    },
+    {
+      "id": "0845a7e3-d61c-4208-afe8-dd170cd0225d",
+      "name": "Tilapia (Grilled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tilapia.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "fish"
+      ],
+      "dietary_tags": [
+        "pescatarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "high_cholesterol",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 128,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 2.7,
+            "calories": 24.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 26.2,
+            "calories": 105.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "c14fa4b7-995e-40e6-840b-708359341a2d",
+      "name": "Tilapia (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tilapia-raw.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 96,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.7,
+            "calories": 15
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 20.1,
+            "calories": 80
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "cbc675de-8bcc-4e3a-8410-d9f395be3db9",
+      "name": "Tomato",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tomato.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "vegetable",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 18,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.2,
+            "calories": 2
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.9,
+            "calories": 4
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 3.9,
+            "calories": 16
+          }
+        }
+      }
+    },
+    {
+      "id": "13757892-39f4-45f1-9927-7669925c2df0",
+      "name": "Tripe (Raw)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "tripe-raw.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": "protein",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 85,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.7,
+            "calories": 33
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 12.1,
+            "calories": 48
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "495cfab5-4947-496d-8e1b-600a46269646",
+      "name": "Ugali (Maize Meal)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "ugali.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten free",
+        "dairy free"
+      ],
+      "suitable_for_conditions": [
+        "celiac disease",
+        "lactose intolerance"
+      ],
+      "calories": {
+        "total": 158,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.8,
+            "calories": 16.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 4.0,
+            "calories": 16.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 38.0,
+            "calories": 152.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e37b1e4a-1e98-42ac-aa0f-960dcd6ac625",
+      "name": "Uji (Porridge)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "uji.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 85,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.8,
+            "calories": 7.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 3.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 2.2,
+            "calories": 9.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 18.5,
+            "calories": 74.0
+          }
+        }
+      }
+    },
+    {
+      "id": "50a27dc3-db47-4738-9bf1-b661ecf95c3b",
+      "name": "Viazi Karai (Spiced Potato)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "viazi-karai.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten"
+      ],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 195,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 8.0,
+            "calories": 72.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.8,
+            "calories": 6.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 14.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 28.0,
+            "calories": 112.0
+          }
+        }
+      }
+    },
+    {
+      "id": "a7181584-68ff-428f-a60c-76e295bb4bee",
+      "name": "Watermelon",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "melon.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "FRUIT",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 30,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.2,
+            "calories": 2.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.4,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.6,
+            "calories": 2.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 7.6,
+            "calories": 30.0
+          }
+        }
+      }
+    },
+    {
+      "id": "01399902-23db-4aa3-8095-93be46503616",
+      "name": "Wheat Flour",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "wheat-flour.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": "staple",
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 364,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 1.0,
+            "calories": 9
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.7,
+            "calories": 5
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 10.3,
+            "calories": 41
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 76.3,
+            "calories": 305
+          }
+        }
+      }
+    },
+    {
+      "id": "b1aff626-3a73-4c09-b03d-6fafbcdda483",
+      "name": "White Bread",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "bread.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "gluten",
+        "wheat"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 266,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 30.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 2.4,
+            "calories": 5.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 9.0,
+            "calories": 36.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 49.0,
+            "calories": 196.0
+          }
+        }
+      }
+    },
+    {
+      "id": "ca529f30-b0fa-41df-9039-3e232161ffba",
+      "name": "Whole Milk",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "milk.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BEVERAGE",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": true,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 61,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 30.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 13.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 4.8,
+            "calories": 19.0
+          }
+        }
+      }
+    },
+    {
+      "id": "fa86fa19-90f2-48d8-a1f1-220860f5f45c",
+      "name": "Yams (Boiled)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "yams.png",
+      "macro_nutrient": "Carbohydrate",
+      "meal_type": "SUPPER_OR_LUNCH",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [
+        "vegan",
+        "vegetarian",
+        "halal",
+        "kosher"
+      ],
+      "suitable_for_conditions": [
+        "diabetes",
+        "hypertension",
+        "heart_disease"
+      ],
+      "calories": {
+        "total": 116,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.1,
+            "calories": 1.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 4.1,
+            "calories": 8.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 1.5,
+            "calories": 6.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 27.5,
+            "calories": 110.0
+          }
+        }
+      }
+    },
+    {
+      "id": "54e4c9c3-36c8-47ee-b0d6-3d244cb5c8e2",
+      "name": "Yeast",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "yeast.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": false,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [],
+      "dietary_tags": [],
+      "suitable_for_conditions": [],
+      "calories": {
+        "total": 0,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "e82368f0-ee8a-42ed-863a-e3816c32af2a",
+      "name": "Yogurt (Plain)",
+      "swahili_name": null,
+      "description": null,
+      "image_url": "yogurt.png",
+      "macro_nutrient": "Protein",
+      "meal_type": "BREAKFAST",
+      "reference_portion_grams": 100,
+      "role": null,
+      "is_plannable": true,
+      "is_perishable": false,
+      "sealed_separately": false,
+      "kit_price": null,
+      "allergens": [
+        "dairy"
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "halal",
+        "kosher",
+        "gluten_free"
+      ],
+      "suitable_for_conditions": [
+        "celiac_disease"
+      ],
+      "calories": {
+        "total": 61,
+        "breakdown": {
+          "fat": {
+            "unit": "g",
+            "amount": 3.3,
+            "calories": 30.0
+          },
+          "fiber": {
+            "unit": "g",
+            "amount": 0.0,
+            "calories": 0.0
+          },
+          "protein": {
+            "unit": "g",
+            "amount": 3.5,
+            "calories": 14.0
+          },
+          "carbohydrate": {
+            "unit": "g",
+            "amount": 4.7,
+            "calories": 19.0
+          }
+        }
+      }
+    }
+  ],
+  "ingredients": [
+    {
+      "food": "Kiini",
+      "ingredient": "Banana",
+      "grams_per_reference": 100.0,
+      "optional": false
+    },
+    {
+      "food": "Kiini",
+      "ingredient": "Groundnuts (Roasted)",
+      "grams_per_reference": 15.0,
+      "optional": false
+    },
+    {
+      "food": "Kiini",
+      "ingredient": "Honey",
+      "grams_per_reference": 10.0,
+      "optional": false
+    },
+    {
+      "food": "Kiini",
+      "ingredient": "Rolled Oats",
+      "grams_per_reference": 35.0,
+      "optional": false
+    },
+    {
+      "food": "Kiini",
+      "ingredient": "Skim Milk Powder",
+      "grams_per_reference": 15.0,
+      "optional": false
+    },
+    {
+      "food": "Kiini",
+      "ingredient": "Whole Milk",
+      "grams_per_reference": 200.0,
+      "optional": false
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Banana",
+      "grams_per_reference": 80.0,
+      "optional": false
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Chia Seeds",
+      "grams_per_reference": 10.0,
+      "optional": false
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Cinnamon",
+      "grams_per_reference": 0.5,
+      "optional": true
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Rolled Oats",
+      "grams_per_reference": 20.0,
+      "optional": false
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Skim Milk",
+      "grams_per_reference": 250.0,
+      "optional": false
+    },
+    {
+      "food": "Mizani",
+      "ingredient": "Skim Milk Powder",
+      "grams_per_reference": 25.0,
+      "optional": false
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Banana",
+      "grams_per_reference": 120.0,
+      "optional": false
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Coconut Water",
+      "grams_per_reference": 100.0,
+      "optional": false
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Honey",
+      "grams_per_reference": 25.0,
+      "optional": false
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Rolled Oats",
+      "grams_per_reference": 30.0,
+      "optional": false
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Salt",
+      "grams_per_reference": 0.5,
+      "optional": true
+    },
+    {
+      "food": "Mwendo",
+      "ingredient": "Skim Milk",
+      "grams_per_reference": 200.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Banana",
+      "grams_per_reference": 100.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Groundnuts (Roasted)",
+      "grams_per_reference": 20.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Honey",
+      "grams_per_reference": 15.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Rolled Oats",
+      "grams_per_reference": 40.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Skim Milk Powder",
+      "grams_per_reference": 25.0,
+      "optional": false
+    },
+    {
+      "food": "Nguvu",
+      "ingredient": "Whole Milk",
+      "grams_per_reference": 250.0,
+      "optional": false
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Banana",
+      "grams_per_reference": 120.0,
+      "optional": false
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Dried Dates",
+      "grams_per_reference": 30.0,
+      "optional": false
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Ginger",
+      "grams_per_reference": 3.0,
+      "optional": true
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Salt",
+      "grams_per_reference": 0.75,
+      "optional": true
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Skim Milk Powder",
+      "grams_per_reference": 30.0,
+      "optional": false
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Sweet Potato (Boiled)",
+      "grams_per_reference": 150.0,
+      "optional": false
+    },
+    {
+      "food": "Safari",
+      "ingredient": "Whole Milk",
+      "grams_per_reference": 250.0,
+      "optional": false
+    }
+  ]
+}
