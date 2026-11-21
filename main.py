@@ -19,6 +19,9 @@ from routes.meal_plan_share_routes import router as meal_plan_share_router
 from routes.plan_choice_routes import router as plan_choice_router
 from routes.household_routes import router as household_router
 from routes.health_routes import router as health_router
+from routes.stats_routes import router as stats_router
+from routes.admin_routes import router as admin_router
+from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
@@ -103,6 +106,17 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+# Browser origins allowed to call the API: the website and, later, the admin
+# site. The mobile app is not a browser and needs no entry. Unset means none.
+_cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
 @app.get("/")
 async def root():
     return {"message": "Where is the food"}
@@ -126,3 +140,5 @@ app.include_router(meal_plan_share_router)
 app.include_router(plan_choice_router)
 app.include_router(household_router)
 app.include_router(health_router)
+app.include_router(stats_router)
+app.include_router(admin_router)
