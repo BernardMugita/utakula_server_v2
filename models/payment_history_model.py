@@ -44,6 +44,15 @@ class PaymentHistoryModel(Base):
         nullable=True,
         index=True
     )
+
+    # A cart of kits paid for at once: every blend_orders row with this
+    # basket_id is settled by this one payment. Set instead of blend_order_id.
+    basket_id: Mapped[str] = mapped_column(
+        String(36),
+        nullable=True,
+        index=True,
+        comment="Groups the kits one cart payment covers; see blend_orders.basket_id",
+    )
     
     payment_method: Mapped[PaymentMethod] = mapped_column(
         SqlEnum(PaymentMethod),

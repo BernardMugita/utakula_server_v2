@@ -69,11 +69,25 @@ def _fresh(order: BlendOrderModel) -> str:
     return f" Have ready: {listed}."
 
 
-def order_message(order: BlendOrderModel, event: str, failure_reason: Optional[str] = None) -> Message:
+def order_message(
+    order: BlendOrderModel, event: str, failure_reason: Optional[str] = None, kits: int = 1
+) -> Message:
     blend = order.blend_name
     window = describe_window(order.delivery_window_start) if order.delivery_window_start else None
     delay = f"{order.delivery_delay_reason} " if order.delivery_delay_reason else ""
 
+    # A cart paid for at once is confirmed (or not) in one message.
+    if kits > 1 and event == "confirmed":
+        return (
+            f"{kits} kits ordered",
+            f"{delay}Arriving together {window}.{_fresh(order)}",
+        )
+    if kits > 1 and event == "payment_failed":
+        reason = f"{failure_reason}. " if failure_reason else ""
+        return (
+            "Payment didn't go through",
+            f"{reason}Your {kits} kits haven't been ordered. Try again from your cart.",
+        )
     if event == "confirmed":
         return (
             f"{blend} kit ordered",
@@ -112,7 +126,8 @@ def order_message(order: BlendOrderModel, event: str, failure_reason: Optional[s
 
 
 def notify_order(
-    db: Session, order: BlendOrderModel, event: str, failure_reason: Optional[str] = None
+    db: Session, order: BlendOrderModel, event: str, failure_reason: Optional[str] = None,
+    kits: int = 1,
 ) -> bool:
     """Claim, then put it in the inbox as well as on the phone.
 
@@ -127,7 +142,7 @@ def notify_order(
     kind = f"order_{event}"
     if not claim(db, order.user_id, kind, key):
         return False
-    title, body = order_message(order, event, failure_reason)
+    title, body = order_message(order, event, failure_reason, kits)
     alerts.notify(
         db, order.user_id, AlertType.ORDER_UPDATE, title, body,
         {"kind": kind, "order_id": order.id},

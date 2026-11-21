@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from controllers.helpers.billing import complete_payment, fail_payment, load_subscription, tier_of
 from controllers.helpers.blend_notifications import notify_order
-from controllers.helpers.blend_orders import confirm_order, fail_order
+from controllers.helpers.blend_orders import confirm_order, fail_order, orders_for
 from controllers.meal_plan_share_controller import sync_owner_sharing
 from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
@@ -299,7 +299,7 @@ class PaymentController:
                 db.rollback()
             return
 
-        for_order = payment.blend_order_id is not None
+        for_order = payment.blend_order_id is not None or payment.basket_id is not None
 
         if succeeded and amount is not None and amount + 0.001 < float(payment.amount):
             logger.critical(
@@ -340,9 +340,10 @@ class PaymentController:
 
     @staticmethod
     def _notify_order(db: Session, payment: PaymentHistoryModel, event: str) -> None:
-        order = db.get(BlendOrderModel, payment.blend_order_id)
-        if order is not None:
-            notify_order(db, order, event, failure_reason=payment.failure_reason)
+        # One message per payment: a cart of kits is told once, about its first kit.
+        orders = orders_for(db, payment)
+        if orders:
+            notify_order(db, orders[0], event, failure_reason=payment.failure_reason, kits=len(orders))
 
     # ------------------------------------------------------------------
     # History

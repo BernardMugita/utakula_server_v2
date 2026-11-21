@@ -157,7 +157,7 @@ class AdminUserController:
                 "status": _value(p.payment_status),
                 "method": _value(p.payment_method),
                 "reference": p.payment_reference,
-                "for": "blend order" if p.blend_order_id else "subscription",
+                "for": "blend kits" if (p.blend_order_id or p.basket_id) else "subscription",
                 "date": _iso(p.payment_date or p.created_at),
                 "failure_reason": p.failure_reason,
             }

@@ -39,6 +39,15 @@ class BlendOrderModel(Base):
         nullable=False
     )
 
+    # Set when the kit was bought in a cart with others and paid for in one
+    # M-PESA payment (payment_history.basket_id). Null for a kit bought alone.
+    basket_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        nullable=True,
+        index=True,
+        comment="Kits paid for together in one cart payment share this id",
+    )
+
     status: Mapped[BlendOrderStatus] = mapped_column(
         SqlEnum(BlendOrderStatus),
         nullable=False,

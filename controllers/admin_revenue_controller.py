@@ -22,7 +22,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from controllers.helpers.blend_delivery import to_local
@@ -77,6 +77,33 @@ def _monthly_price(membership: Optional[MembershipModel]) -> float:
     return float(membership.membership_price or 0) / CYCLE_MONTHS.get(membership.billing_cycle, 1)
 
 
+def _is_kit(payment: PaymentHistoryModel) -> bool:
+    """A payment for blend kits — one kit, or a cart of them — rather than a plan."""
+    return bool(payment.blend_order_id or payment.basket_id)
+
+
+def _kits_for(db: Session, payments: List[PaymentHistoryModel]) -> Dict[str, List[BlendOrderModel]]:
+    """payment id → the kits it paid for."""
+    single = {p.blend_order_id: p.id for p in payments if p.blend_order_id}
+    baskets = {p.basket_id: p.id for p in payments if p.basket_id}
+    found: Dict[str, List[BlendOrderModel]] = defaultdict(list)
+    if single:
+        for order in db.scalars(select(BlendOrderModel).where(BlendOrderModel.id.in_(list(single)))):
+            found[single[order.id]].append(order)
+    if baskets:
+        for order in db.scalars(select(BlendOrderModel).where(BlendOrderModel.basket_id.in_(list(baskets)))):
+            found[baskets[order.basket_id]].append(order)
+    return found
+
+
+def _kit_label(kits: List[BlendOrderModel]) -> Optional[str]:
+    """"Nguvu", or "3 kits: Nguvu, Kiini"."""
+    if not kits:
+        return None
+    names = list(dict.fromkeys(k.blend_name for k in kits))
+    return names[0] if len(kits) == 1 else f"{len(kits)} kits: {', '.join(names)}"
+
+
 def _renews(sub: SubscriptionModel) -> bool:
     """Whether this subscription is expected to be paid for again."""
     return sub.subscription_status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.GRACE_PERIOD) and bool(sub.auto_renew)
@@ -99,7 +126,7 @@ class AdminRevenueController:
         """payment id → new | renewal | plan change, for subscription payments."""
         by_user: Dict[str, List[PaymentHistoryModel]] = defaultdict(list)
         for p in payments:
-            if not p.blend_order_id:
+            if not _is_kit(p):
                 by_user[p.user_id].append(p)
         kinds = {}
         for rows in by_user.values():
@@ -155,15 +182,12 @@ class AdminRevenueController:
         kinds = self._classify(completed)
         paid_subs_by_user: Dict[str, list] = defaultdict(list)
         for p in completed:
-            if not p.blend_order_id:
+            if not _is_kit(p):
                 paid_subs_by_user[p.user_id].append(p)
 
         # Kits are costed at the prices in force when each was paid for.
-        order_ids = [p.blend_order_id for p in completed if p.blend_order_id]
-        orders = {
-            o.id: o for o in db.scalars(select(BlendOrderModel).where(BlendOrderModel.id.in_(order_ids)))
-        } if order_ids else {}
-        costing = Costing(db, history=True) if orders else None
+        kits_by_payment = _kits_for(db, [p for p in completed if _is_kit(p)])
+        costing = Costing(db, history=True) if kits_by_payment else None
 
         # ── Totals and months ──
         keys = _months_back(now, months)
@@ -174,13 +198,13 @@ class AdminRevenueController:
         for p in completed:
             amount = float(p.amount or 0)
             key = _month_key(_when(p))
-            is_blend = bool(p.blend_order_id)
+            is_blend = _is_kit(p)
+            kits = kits_by_payment.get(p.id, [])
             totals.all_time += amount
             kit_cost = 0.0
             if is_blend:
                 totals.blend_kits += amount
-                order = orders.get(p.blend_order_id)
-                kit_cost = costing.order(order).total if order is not None else 0.0
+                kit_cost = sum(costing.order(order).total for order in kits)
                 totals.kit_costs += kit_cost
                 totals.kit_profit += amount - kit_cost
             else:
@@ -195,7 +219,7 @@ class AdminRevenueController:
                 continue
             if is_blend:
                 bucket.blend_kits += amount
-                bucket.kit_orders += 1
+                bucket.kit_orders += max(1, len(kits))
                 bucket.kit_costs += kit_cost
                 bucket.kit_profit += amount - kit_cost
             else:
@@ -297,20 +321,18 @@ class AdminRevenueController:
                  limit: int = 200) -> List[PaymentRow]:
         query = select(PaymentHistoryModel).order_by(PaymentHistoryModel.created_at.desc()).limit(limit)
         if kind == "subscription":
-            query = query.where(PaymentHistoryModel.blend_order_id.is_(None))
+            query = query.where(PaymentHistoryModel.blend_order_id.is_(None),
+                                PaymentHistoryModel.basket_id.is_(None))
         elif kind == "blend kit":
-            query = query.where(PaymentHistoryModel.blend_order_id.is_not(None))
+            query = query.where(or_(PaymentHistoryModel.blend_order_id.is_not(None),
+                                    PaymentHistoryModel.basket_id.is_not(None)))
         if status:
             query = query.where(PaymentHistoryModel.payment_status == PaymentStatus(status))
         rows = list(db.scalars(query))
 
         users = {u.id: u for u in db.scalars(select(UserModel).where(UserModel.id.in_({r.user_id for r in rows})))} if rows else {}
         memberships = {m.id: m for m in db.scalars(select(MembershipModel))}
-        order_ids = [r.blend_order_id for r in rows if r.blend_order_id]
-        blends = {
-            o.id: o.blend_name
-            for o in db.scalars(select(BlendOrderModel).where(BlendOrderModel.id.in_(order_ids)))
-        } if order_ids else {}
+        kits_by_payment = _kits_for(db, [r for r in rows if _is_kit(r)])
         # Classify against every completed payment, not just this page of them.
         kinds = self._classify(list(db.scalars(
             select(PaymentHistoryModel).where(PaymentHistoryModel.payment_status == PaymentStatus.COMPLETED)
@@ -319,7 +341,7 @@ class AdminRevenueController:
         result = []
         for p in rows:
             user = users.get(p.user_id)
-            is_blend = bool(p.blend_order_id)
+            is_blend = _is_kit(p)
             membership = memberships.get(p.membership_id)
             result.append(PaymentRow(
                 id=p.id,
@@ -327,7 +349,7 @@ class AdminRevenueController:
                 user_id=p.user_id,
                 username=user.username if user else None,
                 kind="blend kit" if is_blend else "subscription",
-                item=blends.get(p.blend_order_id) if is_blend else (membership.membership_name if membership else None),
+                item=_kit_label(kits_by_payment.get(p.id, [])) if is_blend else (membership.membership_name if membership else None),
                 type=None if is_blend else kinds.get(p.id),
                 amount=float(p.amount or 0),
                 currency=p.currency or "KES",
@@ -350,6 +372,7 @@ class AdminRevenueController:
         for p in db.scalars(select(PaymentHistoryModel).where(
             PaymentHistoryModel.payment_status == PaymentStatus.COMPLETED,
             PaymentHistoryModel.blend_order_id.is_(None),
+            PaymentHistoryModel.basket_id.is_(None),
         )):
             paid[p.user_id].append(p)
         rows = [self._subscription_row(s, users, memberships, paid, now) for s in subs]

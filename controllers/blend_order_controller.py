@@ -521,9 +521,14 @@ class BlendOrderController:
 
     @staticmethod
     def _payment_for(db: Session, order_id: str) -> Optional[PaymentHistoryModel]:
+        order = db.get(BlendOrderModel, order_id)
+        condition = PaymentHistoryModel.blend_order_id == order_id
+        if order is not None and order.basket_id:
+            # A kit bought in a cart is paid for by its basket's payment.
+            condition = PaymentHistoryModel.basket_id == order.basket_id
         return (
             db.query(PaymentHistoryModel)
-            .filter(PaymentHistoryModel.blend_order_id == order_id)
+            .filter(condition)
             .order_by(PaymentHistoryModel.created_at.desc())
             .first()
         )
@@ -532,14 +537,32 @@ class BlendOrderController:
     def _payments_for(db: Session, order_ids) -> Dict[str, PaymentHistoryModel]:
         if not order_ids:
             return {}
+        order_ids = list(order_ids)
         rows = (
             db.query(PaymentHistoryModel)
-            .filter(PaymentHistoryModel.blend_order_id.in_(list(order_ids)))
+            .filter(PaymentHistoryModel.blend_order_id.in_(order_ids))
             .order_by(PaymentHistoryModel.created_at.asc())
             .all()
         )
         # Ascending, so the newest attempt for each order wins.
-        return {row.blend_order_id: row for row in rows}
+        found = {row.blend_order_id: row for row in rows}
+        baskets = {
+            o.id: o.basket_id
+            for o in db.query(BlendOrderModel).filter(
+                BlendOrderModel.id.in_(order_ids), BlendOrderModel.basket_id.isnot(None)
+            )
+        }
+        if baskets:
+            by_basket = {
+                row.basket_id: row
+                for row in db.query(PaymentHistoryModel)
+                .filter(PaymentHistoryModel.basket_id.in_(set(baskets.values())))
+                .order_by(PaymentHistoryModel.created_at.asc())
+            }
+            for order_id, basket_id in baskets.items():
+                if basket_id in by_basket:
+                    found[order_id] = by_basket[basket_id]
+        return found
 
     @staticmethod
     def _payload(order: BlendOrderModel, payment: Optional[PaymentHistoryModel]) -> Dict[str, Any]:
