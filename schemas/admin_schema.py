@@ -6,6 +6,7 @@ always sent. The admin site is a new client, so it gets plain resources and
 validation strict enough that a typo cannot reach the meal planner.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Dict, List, Literal, Optional
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from controllers.helpers.food_roles import FoodRole
 from models.food_model import MealTypeEnum
-from utils.enums import DietaryRestriction, FoodAllergy, MedicalDietaryCondition
+from utils.enums import BlendOrderStatus, DietaryRestriction, FoodAllergy, MedicalDietaryCondition
 
 MACRO_NUTRIENTS = ("Carbohydrate", "Protein", "Fat", "Fiber")
 BLEND_ROLE = "blend"
@@ -248,3 +249,150 @@ class UserStats(BaseModel):
     feedback: FeedbackCounts
     most_planned: List[FoodSignal]
     most_rejected: List[FoodSignal]
+
+
+# ── Blends ───────────────────────────────────────────────────────────────────
+
+class BlendIngredient(BaseModel):
+    ingredient_id: str
+    name: str
+    grams_per_reference: float
+    optional: bool
+    is_perishable: bool
+    sealed_separately: bool
+
+
+class AdminBlend(BaseModel):
+    id: str
+    name: str
+    swahili_name: Optional[str]
+    description: Optional[str]
+    image_url: Optional[str]
+    kit_price: Optional[Decimal]
+    reference_portion_grams: int
+    macro_nutrient: str
+    allergens: List[str]
+    suitable_for_conditions: List[str]
+    calories: Optional[Calories]
+    ingredients: List[BlendIngredient]
+    paid_orders: int
+    revenue: Decimal
+    times_logged: int
+
+
+class _BlendFields(BaseModel):
+    swahili_name: Optional[str] = Field(default=None, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=255)
+    image_url: Optional[str] = Field(default=None, max_length=100)
+    # Whole KES; null takes the blend off sale.
+    kit_price: Optional[int] = Field(default=None, ge=1, le=100000)
+    suitable_for_conditions: Optional[List[str]] = None
+
+    @field_validator("suitable_for_conditions")
+    @classmethod
+    def known_conditions(cls, value):
+        return _check_members(value, MedicalDietaryCondition, "conditions")
+
+
+class BlendCreateRequest(_BlendFields):
+    name: str = Field(min_length=1, max_length=50)
+    ingredients: List[IngredientLine] = Field(min_length=1)
+
+
+class BlendUpdateRequest(_BlendFields):
+    name: Optional[str] = Field(default=None, max_length=50)
+    ingredients: Optional[List[IngredientLine]] = None
+
+
+class BlendSettings(BaseModel):
+    # BLEND_ORDERS_ENABLED on the server. Admins can always order.
+    customer_ordering_enabled: bool
+
+
+# ── Orders ───────────────────────────────────────────────────────────────────
+
+class OrderStatusRequest(BaseModel):
+    status: BlendOrderStatus
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
+# ── Revenue ──────────────────────────────────────────────────────────────────
+
+class RevenueTotals(BaseModel):
+    all_time: float = 0.0
+    subscriptions: float = 0.0
+    blend_kits: float = 0.0
+    this_month: float = 0.0
+    last_month: float = 0.0
+
+
+class MonthRevenue(BaseModel):
+    month: str
+    subscriptions: float = 0.0
+    blend_kits: float = 0.0
+    total: float = 0.0
+    new_subscriptions: int = 0
+    renewals: int = 0
+    plan_changes: int = 0
+    kit_orders: int = 0
+
+
+class SubscriptionRow(BaseModel):
+    user_id: str
+    username: Optional[str]
+    email: Optional[str]
+    plan: Optional[str]
+    billing_cycle: Optional[str]
+    price: float
+    status: Optional[str]
+    outlook: str
+    auto_renew: bool
+    start_date: Optional[datetime]
+    end_date: Optional[datetime]
+    days_left: Optional[int]
+    payments: int
+    lifetime_value: float
+
+
+class PlanRevenue(BaseModel):
+    membership_id: str
+    name: str
+    billing_cycle: Optional[str]
+    price: float
+    is_active: bool
+    active_subscribers: int
+    revenue: float
+
+
+class RevenueSummary(BaseModel):
+    currency: str
+    totals: RevenueTotals
+    months: List[MonthRevenue]
+    mrr: float
+    paying_subscribers: int
+    subscription_status: List[CountItem]
+    window_days: int
+    upcoming: List[SubscriptionRow]
+    expected_renewal_revenue: float
+    lapsed: List[SubscriptionRow]
+    trials_started: int
+    trials_converted: int
+    plans: List[PlanRevenue]
+    failed_payments: int
+    failed_amount: float
+
+
+class PaymentRow(BaseModel):
+    id: str
+    date: Optional[datetime]
+    user_id: str
+    username: Optional[str]
+    kind: str
+    item: Optional[str]
+    type: Optional[str]
+    amount: float
+    currency: str
+    status: Optional[str]
+    method: Optional[str]
+    reference: Optional[str]
+    failure_reason: Optional[str]

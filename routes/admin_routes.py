@@ -5,31 +5,47 @@ this client is new and nothing depends on the old shape. The app's own routes
 are untouched.
 """
 
-from typing import List, Optional
+from datetime import date
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from connect import SessionLocal
+from controllers.admin_blend_controller import AdminBlendController
 from controllers.admin_food_controller import AdminFoodController
+from controllers.admin_order_controller import AdminOrderController
+from controllers.admin_revenue_controller import AdminRevenueController
 from controllers.admin_user_controller import AdminUserController
 from schemas.admin_schema import (
+    AdminBlend,
     AdminFood,
     AdminFoodDetail,
     AdminUserDetail,
     AdminUserRow,
+    BlendCreateRequest,
+    BlendSettings,
+    BlendUpdateRequest,
     FoodCreateRequest,
     FoodOptions,
     FoodUpdateRequest,
     IngredientsRequest,
+    OrderStatusRequest,
+    PaymentRow,
+    RevenueSummary,
     RoleRequest,
+    SubscriptionRow,
     UserStats,
 )
+from schemas.blend_order_schema import AdminHolidayRequest
 from utils.auth_dependency import require_admin
 
 router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(require_admin)])
 foods = AdminFoodController()
 users = AdminUserController()
+blends = AdminBlendController()
+orders = AdminOrderController()
+revenue = AdminRevenueController()
 
 
 def get_db_connection():
@@ -107,3 +123,101 @@ def get_user(user_id: str, db: Session = Depends(get_db_connection)):
 def set_role(user_id: str, request: RoleRequest, db: Session = Depends(get_db_connection),
              current_user: dict = Depends(require_admin)):
     return users.set_role(db, user_id, request, current_user)
+
+
+# ── Blends ──
+
+@router.get("/blends/settings", response_model=BlendSettings)
+def blend_settings():
+    return blends.settings()
+
+
+@router.get("/blends", response_model=List[AdminBlend])
+def list_blends(db: Session = Depends(get_db_connection)):
+    return blends.list_blends(db)
+
+
+@router.post("/blends", response_model=AdminBlend, status_code=status.HTTP_201_CREATED)
+def create_blend(request: BlendCreateRequest, db: Session = Depends(get_db_connection)):
+    return blends.create_blend(db, request)
+
+
+@router.get("/blends/{blend_id}", response_model=AdminBlend)
+def get_blend(blend_id: str, db: Session = Depends(get_db_connection)):
+    return blends.get_blend(db, blend_id)
+
+
+@router.patch("/blends/{blend_id}", response_model=AdminBlend)
+def update_blend(blend_id: str, request: BlendUpdateRequest, db: Session = Depends(get_db_connection)):
+    return blends.update_blend(db, blend_id, request)
+
+
+@router.delete("/blends/{blend_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_blend(blend_id: str, db: Session = Depends(get_db_connection)):
+    blends.delete_blend(db, blend_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Orders & delivery ──
+
+@router.get("/orders")
+def list_orders(view: str = Query(default="open", max_length=30),
+                search: Optional[str] = Query(default=None, max_length=100),
+                db: Session = Depends(get_db_connection)):
+    """``view``: open (paid, not yet delivered), all, or a single status."""
+    return orders.list_orders(db, view, search)
+
+
+@router.get("/orders/{order_id}")
+def get_order(order_id: str, db: Session = Depends(get_db_connection)):
+    return orders.get_order(db, order_id)
+
+
+@router.post("/orders/{order_id}/status")
+def set_order_status(order_id: str, request: OrderStatusRequest,
+                     db: Session = Depends(get_db_connection),
+                     current_user: dict = Depends(require_admin)):
+    return orders.set_status(db, order_id, request, current_user)
+
+
+@router.get("/holidays")
+def list_holidays(db: Session = Depends(get_db_connection),
+                  current_user: dict = Depends(require_admin)):
+    return orders.holidays(db, current_user)
+
+
+@router.post("/holidays", status_code=status.HTTP_201_CREATED)
+def add_holiday(request: AdminHolidayRequest, db: Session = Depends(get_db_connection),
+                current_user: dict = Depends(require_admin)):
+    return orders.add_holiday(db, request, current_user)
+
+
+@router.delete("/holidays/{holiday_date}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_holiday(holiday_date: date, db: Session = Depends(get_db_connection),
+                   current_user: dict = Depends(require_admin)):
+    orders.remove_holiday(db, holiday_date, current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Revenue ──
+
+@router.get("/revenue", response_model=RevenueSummary)
+def revenue_summary(months: int = Query(default=12, ge=1, le=36),
+                    window: int = Query(default=30, ge=1, le=365),
+                    db: Session = Depends(get_db_connection)):
+    return revenue.summary(db, months=months, window_days=window)
+
+
+@router.get("/revenue/payments", response_model=List[PaymentRow])
+def revenue_payments(kind: Optional[Literal["subscription", "blend kit"]] = None,
+                     status_filter: Optional[Literal["pending", "completed", "failed", "refunded"]] = Query(
+                         default=None, alias="status"),
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     db: Session = Depends(get_db_connection)):
+    return revenue.payments(db, kind=kind, status=status_filter, limit=limit)
+
+
+@router.get("/revenue/subscriptions", response_model=List[SubscriptionRow])
+def revenue_subscriptions(status_filter: Optional[str] = Query(default=None, alias="status", max_length=20),
+                          db: Session = Depends(get_db_connection)):
+    return revenue.subscriptions(db, status=status_filter)
