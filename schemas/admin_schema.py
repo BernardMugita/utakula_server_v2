@@ -322,6 +322,9 @@ class RevenueTotals(BaseModel):
     all_time: float = 0.0
     subscriptions: float = 0.0
     blend_kits: float = 0.0
+    # What the kits sold cost to make and deliver, and what was left.
+    kit_costs: float = 0.0
+    kit_profit: float = 0.0
     this_month: float = 0.0
     last_month: float = 0.0
 
@@ -335,6 +338,8 @@ class MonthRevenue(BaseModel):
     renewals: int = 0
     plan_changes: int = 0
     kit_orders: int = 0
+    kit_costs: float = 0.0
+    kit_profit: float = 0.0
 
 
 class SubscriptionRow(BaseModel):
@@ -396,3 +401,84 @@ class PaymentRow(BaseModel):
     method: Optional[str]
     reference: Optional[str]
     failure_reason: Optional[str]
+
+
+# ── Costing ──────────────────────────────────────────────────────────────────
+
+class IngredientCostRow(BaseModel):
+    food_id: str
+    name: str
+    image_url: Optional[str]
+    is_perishable: bool
+    is_plannable: bool
+    # KES per kg now: the food's own price, or worked out from its recipe.
+    cost_per_kg: Optional[float]
+    source: str  # direct | recipe | missing
+    effective_from: Optional[datetime]
+    supplier: Optional[str]
+    price_changes: int
+    used_in: List[str]
+
+
+class IngredientCostRequest(BaseModel):
+    cost_per_kg: float = Field(gt=0, le=1_000_000)
+    # Defaults to now. A past date re-costs orders paid since; a future one waits.
+    effective_from: Optional[datetime] = None
+    supplier: Optional[str] = Field(default=None, max_length=80)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class CostHistoryRow(BaseModel):
+    id: str
+    cost_per_kg: float
+    effective_from: datetime
+    supplier: Optional[str]
+    note: Optional[str]
+    created_at: Optional[datetime]
+
+
+class CostItemRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    amount: float = Field(ge=0, le=1_000_000)
+    basis: Literal["per_kit", "percent_of_price"]
+    is_active: bool = True
+
+
+class CostItemRow(CostItemRequest):
+    id: str
+
+
+class CostingSettings(BaseModel):
+    target_margin_percent: float = Field(ge=0, lt=100)
+
+
+class KitCostLine(BaseModel):
+    food_id: str
+    name: str
+    grams: float
+    cost_per_kg: Optional[float]
+    source: str  # direct | recipe | missing | fresh
+    cost: float
+    optional: bool
+
+
+class BlendCosting(BaseModel):
+    blend_id: str
+    name: str
+    image_url: Optional[str]
+    kit_price: Optional[float]
+    lines: List[KitCostLine]
+    ingredients_cost: float
+    per_kit: List[dict]
+    percent: List[dict]
+    total_cost: float
+    margin: Optional[float]
+    margin_percent: Optional[float]
+    target_margin_percent: float
+    below_target: bool
+    suggested_price: Optional[int]
+    missing: List[str]
+    paid_orders: int
+    realised_revenue: float
+    realised_cost: float
+    realised_profit: float

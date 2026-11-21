@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from connect import SessionLocal
 from controllers.admin_blend_controller import AdminBlendController
+from controllers.admin_costing_controller import AdminCostingController
 from controllers.admin_food_controller import AdminFoodController
 from controllers.admin_order_controller import AdminOrderController
 from controllers.admin_revenue_controller import AdminRevenueController
@@ -23,7 +24,14 @@ from schemas.admin_schema import (
     AdminFoodDetail,
     AdminUserDetail,
     AdminUserRow,
+    BlendCosting,
     BlendCreateRequest,
+    CostHistoryRow,
+    CostingSettings,
+    CostItemRequest,
+    CostItemRow,
+    IngredientCostRequest,
+    IngredientCostRow,
     BlendSettings,
     BlendUpdateRequest,
     FoodCreateRequest,
@@ -46,6 +54,7 @@ users = AdminUserController()
 blends = AdminBlendController()
 orders = AdminOrderController()
 revenue = AdminRevenueController()
+costing = AdminCostingController()
 
 
 def get_db_connection():
@@ -221,3 +230,65 @@ def revenue_payments(kind: Optional[Literal["subscription", "blend kit"]] = None
 def revenue_subscriptions(status_filter: Optional[str] = Query(default=None, alias="status", max_length=20),
                           db: Session = Depends(get_db_connection)):
     return revenue.subscriptions(db, status=status_filter)
+
+
+# ── Costing ──
+
+@router.get("/costing/settings", response_model=CostingSettings)
+def costing_settings(db: Session = Depends(get_db_connection)):
+    return costing.settings(db)
+
+
+@router.put("/costing/settings", response_model=CostingSettings)
+def save_costing_settings(request: CostingSettings, db: Session = Depends(get_db_connection)):
+    return costing.save_settings(db, request)
+
+
+@router.get("/costing/blends", response_model=List[BlendCosting])
+def blend_costing(db: Session = Depends(get_db_connection)):
+    return costing.blends(db)
+
+
+@router.get("/costing/ingredients", response_model=List[IngredientCostRow])
+def ingredient_costs(scope: Literal["blends", "all"] = "blends", db: Session = Depends(get_db_connection)):
+    """``blends``: foods that end up in a blend, plus any already priced. ``all``: every food."""
+    return costing.ingredients(db, scope)
+
+
+@router.get("/costing/ingredients/{food_id}/history", response_model=List[CostHistoryRow])
+def ingredient_cost_history(food_id: str, db: Session = Depends(get_db_connection)):
+    return costing.history(db, food_id)
+
+
+@router.post("/costing/ingredients/{food_id}", response_model=List[CostHistoryRow],
+             status_code=status.HTTP_201_CREATED)
+def set_ingredient_cost(food_id: str, request: IngredientCostRequest, db: Session = Depends(get_db_connection)):
+    """Record a new price. Earlier prices stay, so past orders keep their cost."""
+    return costing.set_cost(db, food_id, request)
+
+
+@router.delete("/costing/prices/{cost_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ingredient_cost(cost_id: str, db: Session = Depends(get_db_connection)):
+    costing.delete_cost(db, cost_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/costing/items", response_model=List[CostItemRow])
+def cost_items(db: Session = Depends(get_db_connection)):
+    return costing.items(db)
+
+
+@router.post("/costing/items", response_model=CostItemRow, status_code=status.HTTP_201_CREATED)
+def create_cost_item(request: CostItemRequest, db: Session = Depends(get_db_connection)):
+    return costing.create_item(db, request)
+
+
+@router.put("/costing/items/{item_id}", response_model=CostItemRow)
+def update_cost_item(item_id: str, request: CostItemRequest, db: Session = Depends(get_db_connection)):
+    return costing.update_item(db, item_id, request)
+
+
+@router.delete("/costing/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_cost_item(item_id: str, db: Session = Depends(get_db_connection)):
+    costing.delete_item(db, item_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

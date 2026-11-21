@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from controllers.helpers.blend_delivery import to_local
+from controllers.helpers.costing import Costing
 from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
 from models.payment_history_model import PaymentHistoryModel
@@ -157,6 +158,13 @@ class AdminRevenueController:
             if not p.blend_order_id:
                 paid_subs_by_user[p.user_id].append(p)
 
+        # Kits are costed at the prices in force when each was paid for.
+        order_ids = [p.blend_order_id for p in completed if p.blend_order_id]
+        orders = {
+            o.id: o for o in db.scalars(select(BlendOrderModel).where(BlendOrderModel.id.in_(order_ids)))
+        } if order_ids else {}
+        costing = Costing(db, history=True) if orders else None
+
         # ── Totals and months ──
         keys = _months_back(now, months)
         series = {k: MonthRevenue(month=k) for k in keys}
@@ -168,8 +176,13 @@ class AdminRevenueController:
             key = _month_key(_when(p))
             is_blend = bool(p.blend_order_id)
             totals.all_time += amount
+            kit_cost = 0.0
             if is_blend:
                 totals.blend_kits += amount
+                order = orders.get(p.blend_order_id)
+                kit_cost = costing.order(order).total if order is not None else 0.0
+                totals.kit_costs += kit_cost
+                totals.kit_profit += amount - kit_cost
             else:
                 totals.subscriptions += amount
                 plan_revenue[p.membership_id] += amount
@@ -183,6 +196,8 @@ class AdminRevenueController:
             if is_blend:
                 bucket.blend_kits += amount
                 bucket.kit_orders += 1
+                bucket.kit_costs += kit_cost
+                bucket.kit_profit += amount - kit_cost
             else:
                 bucket.subscriptions += amount
                 kind = kinds.get(p.id)
@@ -260,7 +275,8 @@ class AdminRevenueController:
             totals=RevenueTotals(**{k: round(v, 2) for k, v in totals.model_dump().items()}),
             months=[
                 m.model_copy(update={"subscriptions": round(m.subscriptions, 2),
-                                     "blend_kits": round(m.blend_kits, 2), "total": round(m.total, 2)})
+                                     "blend_kits": round(m.blend_kits, 2), "total": round(m.total, 2),
+                                     "kit_costs": round(m.kit_costs, 2), "kit_profit": round(m.kit_profit, 2)})
                 for m in series.values()
             ],
             mrr=round(mrr, 2),
