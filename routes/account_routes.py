@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from connect import SessionLocal
 from controllers.account_controller import AccountController
 from schemas.account_schema import (
+    AccountAi,
     AccountBlends,
     AccountGoals,
     AccountMeals,
@@ -92,3 +93,9 @@ def meals(db: Session = Depends(get_db_connection), current_user: dict = Depends
 def pantry(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
     """The stock the caller cooks from, soonest to expire first."""
     return account.pantry(db, current_user)
+
+
+@router.get("/ai", response_model=AccountAi)
+def ai(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
+    """The assistant's models, what the caller may ask of it, and their usage."""
+    return account.ai(db, current_user)

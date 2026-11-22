@@ -50,7 +50,14 @@ from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
 from models.payment_history_model import PaymentHistoryModel
 from models.user_metrics_model import UserMetricsModel
+from models.ai_usage_model import AiUsageModel
+from utils.groq_client import CHAT_MODEL, PREP_MODEL
 from schemas.account_schema import (
+    AccountAi,
+    AiCapability,
+    AiDay,
+    AiModel,
+    AiPeriod,
     AccountBlends,
     AccountMeals,
     AccountPantry,
@@ -605,3 +612,118 @@ class AccountController:
             total=len(lines),
             items=lines,
         )
+
+    # ── AI assistant ──
+
+    def ai(self, db: Session, current_user: dict) -> AccountAi:
+        """Which models answer the user, what they may ask them to do, and how
+        much they have used the assistant. Counts only: no message is kept."""
+        user_id = str(current_user["user_id"])
+        role = current_user.get("role")
+        now = to_local(datetime.utcnow())
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        last_month_start = (month_start - timedelta(days=1)).replace(day=1)
+        window_start = (now - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+        # Stored in UTC; local boundaries are converted back for the query.
+        offset = now.utcoffset() or timedelta(0)
+        since = min(last_month_start, window_start).replace(tzinfo=None) - offset
+        rows = list(db.scalars(
+            select(AiUsageModel)
+            .where(AiUsageModel.user_id == user_id, AiUsageModel.created_at >= since)
+        ))
+
+        def period(items) -> AiPeriod:
+            items = list(items)
+            return AiPeriod(
+                turns=len(items),
+                requests=sum(r.requests for r in items),
+                recipes=sum(r.recipe_requests for r in items),
+                tokens=sum(r.prompt_tokens + r.completion_tokens for r in items),
+                actions=sum(r.actions for r in items),
+                failed=sum(1 for r in items if not r.ok),
+            )
+
+        local = [(to_local(r.created_at).replace(tzinfo=None), r) for r in rows]
+        ms, lms, ws = (d.replace(tzinfo=None) for d in (month_start, last_month_start, window_start))
+        per_day = Counter(when.date() for when, _ in local if when >= ws)
+
+        totals = db.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(AiUsageModel.requests), 0),
+                func.coalesce(func.sum(AiUsageModel.recipe_requests), 0),
+                func.coalesce(func.sum(AiUsageModel.prompt_tokens + AiUsageModel.completion_tokens), 0),
+                func.coalesce(func.sum(AiUsageModel.actions), 0),
+                func.min(AiUsageModel.created_at),
+                func.max(AiUsageModel.created_at),
+            ).where(AiUsageModel.user_id == user_id)
+        ).one()
+        failed = db.scalar(
+            select(func.count()).select_from(AiUsageModel)
+            .where(AiUsageModel.user_id == user_id, AiUsageModel.ok.is_(False))
+        )
+
+        def access(feature: Feature) -> str:
+            return _value(access_for(db, user_id, feature, role=role))
+
+        scope = pantry_scope(db, user_id)
+        if scope.is_shared:
+            owner = db.get(UserModel, scope.holder_id)
+            pantry = _value(access_for(db, scope.holder_id, Feature.PANTRY, role=owner.role if owner else None))
+        else:
+            pantry = access(Feature.PANTRY)
+
+        return AccountAi(
+            models=[
+                AiModel(id=CHAT_MODEL, name=model_name(CHAT_MODEL), provider=model_provider(CHAT_MODEL),
+                        role="Answers your questions and makes changes for you"),
+                AiModel(id=PREP_MODEL, name=model_name(PREP_MODEL), provider=model_provider(PREP_MODEL),
+                        role="Writes cooking instructions"),
+            ],
+            capabilities=[
+                AiCapability(key="meal_plans", name="Plan and change your meals", access="full"),
+                AiCapability(key="pantry", name="Check and update your pantry", access=pantry,
+                             required_tier=required_tier(Feature.PANTRY)),
+                AiCapability(key="preparation_instructions", name="Write cooking instructions",
+                             access=access(Feature.PREPARATION_INSTRUCTIONS),
+                             required_tier=required_tier(Feature.PREPARATION_INSTRUCTIONS)),
+            ],
+            this_month=period(r for when, r in local if when >= ms),
+            last_month=period(r for when, r in local if lms <= when < ms),
+            all_time=AiPeriod(
+                turns=totals[0], requests=int(totals[1]), recipes=int(totals[2]),
+                tokens=int(totals[3]), actions=int(totals[4]), failed=failed or 0,
+            ),
+            first_used_at=totals[5],
+            last_used_at=totals[6],
+            days=[
+                AiDay(date=(ws + timedelta(days=i)).date(), turns=per_day.get((ws + timedelta(days=i)).date(), 0))
+                for i in range(30)
+            ],
+        )
+
+
+_VENDORS = {"openai": "OpenAI", "meta-llama": "Meta", "moonshotai": "Moonshot AI", "qwen": "Qwen",
+            "google": "Google", "mistralai": "Mistral"}
+
+
+def model_name(model_id: str) -> str:
+    """"openai/gpt-oss-120b" → "GPT-OSS 120B"."""
+    name = model_id.split("/")[-1]
+    parts = name.replace("_", "-").split("-")
+    words = []
+    for part in parts:
+        low = part.lower()
+        if low in ("gpt", "oss", "ai") or (low[:-1].replace(".", "").isdigit() and low.endswith("b")):
+            words.append(part.upper())
+        else:
+            words.append(part[:1].upper() + part[1:])
+    # "GPT OSS" reads as the product's own "GPT-OSS".
+    return " ".join(words).replace("GPT OSS", "GPT-OSS")
+
+
+def model_provider(model_id: str) -> str:
+    vendor = model_id.split("/")[0] if "/" in model_id else ""
+    maker = _VENDORS.get(vendor.lower(), vendor.title()) if vendor else None
+    return f"{maker} model, served by Groq" if maker else "Served by Groq"

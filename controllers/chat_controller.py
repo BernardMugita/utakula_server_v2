@@ -22,6 +22,7 @@ from groq import (
 )
 from sqlalchemy.orm import Session
 
+from controllers.helpers import ai_usage
 from controllers.helpers.chat_context import build_tools, system_message
 from controllers.helpers.chat_tools import ToolContext, run_tool
 from schemas.chat_schema import ChatActionRead, ChatRequest, ChatResponse, ChatTurnRead
@@ -64,6 +65,15 @@ def _arguments_of(tool_call) -> tuple[dict | None, str | None]:
 
 class ChatController:
     async def send(self, db: Session, request: ChatRequest, current_user: dict, authorization: str):
+        """Answer one message, and record what answering it used."""
+        meter = ai_usage.start()
+        reply = await self._answer(db, request, current_user, authorization)
+        ok = isinstance(reply, ChatResponse)
+        actions = len(reply.payload.actions) if ok and not isinstance(reply.payload, str) else 0
+        ai_usage.record(db, current_user["user_id"], CHAT_MODEL, meter, actions=actions, ok=ok)
+        return reply
+
+    async def _answer(self, db: Session, request: ChatRequest, current_user: dict, authorization: str):
         try:
             client = get_client()
         except RuntimeError as exc:
@@ -98,6 +108,7 @@ class ChatController:
                     tool_choice="auto",
                     **chat_tuning(),
                 )
+                ai_usage.count(response)
 
                 message = response.choices[0].message
                 tool_calls = message.tool_calls or []

@@ -10,6 +10,7 @@ cheap call and means a recipe can never leak one user's pantry into another's
 answer.
 """
 
+from controllers.helpers import ai_usage
 from utils.groq_client import PREP_MAX_TOKENS, PREP_MODEL, get_client
 
 _SYSTEM = (
@@ -42,5 +43,6 @@ async def write_preparation_instructions(foods: list[str]) -> str:
             },
         ],
     )
+    ai_usage.count(response, recipe=True)
 
     return (response.choices[0].message.content or "").strip()

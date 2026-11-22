@@ -224,3 +224,44 @@ class AccountPantry(BaseModel):
     expiring_soon: int = 0
     total: int = 0
     items: List[PantryLine] = []
+
+
+# ── AI assistant ──
+
+class AiModel(BaseModel):
+    id: str
+    name: str
+    provider: str
+    role: str
+
+
+class AiCapability(BaseModel):
+    key: str
+    name: str
+    access: Literal["full", "read_only", "none"]
+    required_tier: Optional[str] = None
+
+
+class AiPeriod(BaseModel):
+    turns: int = 0
+    requests: int = 0
+    recipes: int = 0
+    tokens: int = 0
+    actions: int = 0
+    failed: int = 0
+
+
+class AiDay(BaseModel):
+    date: date
+    turns: int
+
+
+class AccountAi(BaseModel):
+    models: List[AiModel]
+    capabilities: List[AiCapability]
+    this_month: AiPeriod
+    last_month: AiPeriod
+    all_time: AiPeriod
+    first_used_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
+    days: List[AiDay]
