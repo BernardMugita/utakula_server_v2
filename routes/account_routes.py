@@ -13,6 +13,8 @@ from controllers.account_controller import AccountController
 from schemas.account_schema import (
     AccountBlends,
     AccountGoals,
+    AccountMeals,
+    AccountPantry,
     AccountSubscription,
     CancelRequest,
     GoalsUpdate,
@@ -78,3 +80,15 @@ def update_goals(request: GoalsUpdate, db: Session = Depends(get_db_connection),
 def blends(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
     """Streak, intake, the next delivery and order history."""
     return account.blends(db, current_user)
+
+
+@router.get("/meals", response_model=AccountMeals)
+def meals(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
+    """The week from the plan the caller follows, in their own portions."""
+    return account.meals(db, current_user)
+
+
+@router.get("/pantry", response_model=AccountPantry)
+def pantry(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
+    """The stock the caller cooks from, soonest to expire first."""
+    return account.pantry(db, current_user)

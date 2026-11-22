@@ -169,3 +169,58 @@ class AccountBlends(BaseModel):
     recent_logs: List[LogLine]
     next_delivery: Optional[Dict[str, Any]] = None
     orders: List[Dict[str, Any]]
+
+
+# ── Meals ──
+
+class MealFood(BaseModel):
+    food_id: Optional[str] = None
+    name: str
+    grams: float
+    kcal: float
+    image_url: Optional[str] = None
+    # Set when, on a family plan, this person eats something else here.
+    instead_of: Optional[str] = None
+
+
+class MealDay(BaseModel):
+    day: str
+    is_today: bool
+    kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    meals: Dict[str, List[MealFood]]
+
+
+class AccountMeals(BaseModel):
+    has_plan: bool
+    plan_id: Optional[str] = None
+    plan_type: Optional[str] = None
+    # Whose plan it is, when it is someone else's.
+    shared_from: Optional[str] = None
+    paused: bool = False
+    today: str
+    daily_target: Optional[int] = None
+    days: List[MealDay] = []
+
+
+# ── Pantry ──
+
+class PantryLine(BaseModel):
+    food_name: str
+    image_url: Optional[str] = None
+    quantity_grams: float
+    unit: str
+    expires_at: Optional[datetime] = None
+    days_left: Optional[int] = None
+
+
+class AccountPantry(BaseModel):
+    access: Literal["full", "read_only", "none"]
+    required_tier: str
+    shared_from: Optional[str] = None
+    expired: int = 0
+    expiring_soon: int = 0
+    total: int = 0
+    items: List[PantryLine] = []

@@ -16,7 +16,7 @@ from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from controllers.athlete_controller import AthleteController
 from controllers.blend_order_controller import BlendOrderController
@@ -29,6 +29,10 @@ from controllers.helpers.feature_access import (
     access_summary,
     required_tier,
 )
+from controllers.helpers.feature_access import access_for
+from controllers.helpers.pantry_scope import pantry_scope
+from controllers.helpers.plan_choice import active_plan
+from controllers.meal_plan_share_controller import _hydrated_week, shared_week
 from controllers.helpers.subscription_helpers import (
     calculate_days_remaining,
     get_subscription_message,
@@ -38,6 +42,9 @@ from controllers.helpers.tdee_calculator import TDEECalculator
 from controllers.payment_controller import PaymentController
 from controllers.subscription_controller import SubscriptionController
 from models.athlete_profile_model import AthleteProfileModel
+from models.household_model import HouseholdMemberModel, HouseholdModel
+from models.pantry_item_model import PantryItemModel
+from models.user_model import UserModel
 from models.blend_log_model import BlendLogModel
 from models.blend_order_model import BlendOrderModel
 from models.membership_model import MembershipModel
@@ -45,6 +52,11 @@ from models.payment_history_model import PaymentHistoryModel
 from models.user_metrics_model import UserMetricsModel
 from schemas.account_schema import (
     AccountBlends,
+    AccountMeals,
+    AccountPantry,
+    MealDay,
+    MealFood,
+    PantryLine,
     AccountGoals,
     AccountSubscription,
     BodyMetrics,
@@ -67,6 +79,9 @@ from schemas.subscription_schema import SubscriptionCancel
 from utils.enums import BlendOrderStatus, SubscriptionStatus
 
 PAYMENTS_SHOWN = 20
+MEALS = ("breakfast", "lunch", "supper")
+# Items expiring within this many days count as "expiring soon".
+SOON_DAYS = 3
 WEEKS_SHOWN = 8
 UPCOMING = (BlendOrderStatus.CONFIRMED, BlendOrderStatus.OUT_FOR_DELIVERY)
 
@@ -443,4 +458,150 @@ class AccountController:
             recent_logs=recent,
             next_delivery=next_delivery,
             orders=orders,
+        )
+
+    # ── Meals ──
+
+    def _target(self, db: Session, user_id: str) -> Optional[int]:
+        current = db.scalar(select(UserMetricsModel).where(
+            UserMetricsModel.user_id == user_id, UserMetricsModel.is_current.is_(True)
+        ))
+        if not current or not current.calculated_tdee:
+            return None
+        goal = db.scalar(select(AthleteProfileModel.body_goal).where(AthleteProfileModel.user_id == user_id))
+        return round(TDEECalculator.adjust_for_body_goal(current.calculated_tdee, goal or "MAINTENANCE"))
+
+    def meals(self, db: Session, current_user: dict) -> AccountMeals:
+        """The week from the plan the user is following, as they eat it.
+
+        A shared plan reads as members see it (frozen while sharing is
+        paused); on a family plan each food is this person's own portion.
+        """
+        user_id = str(current_user["user_id"])
+        today = to_local(datetime.utcnow()).strftime("%A")
+        target = self._target(db, user_id)
+        plan = active_plan(db, user_id)
+        if plan is None:
+            return AccountMeals(has_plan=False, today=today, daily_target=target)
+
+        mine = str(plan.user_id) == user_id
+        week = _hydrated_week(db, plan) if mine else shared_week(db, plan)
+
+        member_id = None
+        if plan.plan_type == "FAMILY" and plan.household_id:
+            member_id = db.scalar(
+                select(HouseholdMemberModel.id).join(HouseholdModel).where(
+                    HouseholdModel.id == plan.household_id,
+                    HouseholdMemberModel.linked_user_id == user_id,
+                )
+            )
+
+        days = []
+        for day in week:
+            meals = {}
+            kcal = 0.0
+            for meal in MEALS:
+                foods = []
+                for food in (day.get("meal_plan") or {}).get(meal) or []:
+                    grams = float(food.get("grams") or 0)
+                    energy = float(food.get("total_calories") or 0)
+                    line = MealFood(
+                        food_id=food.get("id"), name=food.get("name") or "Food",
+                        grams=grams, kcal=round(energy), image_url=food.get("image_url"),
+                    )
+                    share = next(
+                        (p for p in food.get("member_portions") or [] if p.get("member_id") == member_id),
+                        None,
+                    ) if member_id else None
+                    if share:
+                        energy = float(share.get("calories") or energy)
+                        line.kcal = round(energy)
+                        line.grams = float(share.get("grams") or grams)
+                        swap = share.get("swap")
+                        if swap:
+                            line.instead_of = line.name
+                            line.food_id = swap.get("food_id")
+                            line.name = swap.get("name") or line.name
+                            line.grams = float(swap.get("grams") or line.grams)
+                            line.image_url = swap.get("image_url")
+                    kcal += energy
+                    foods.append(line)
+                meals[meal] = foods
+            macros = day.get("total_macros") or {}
+            # Personal plans keep the stored total; a family share is summed.
+            total = kcal if member_id else float(day.get("total_calories") or kcal)
+            # Macros are the plan's own; on a family plan they scale with the share.
+            ratio = (kcal / float(day.get("total_calories"))) if member_id and day.get("total_calories") else 1.0
+            days.append(MealDay(
+                day=day.get("day") or "",
+                is_today=str(day.get("day") or "").lower() == today.lower(),
+                kcal=round(total),
+                protein_g=round(float(macros.get("protein_g") or 0) * ratio, 1),
+                carbs_g=round(float(macros.get("carbs_g") or 0) * ratio, 1),
+                fat_g=round(float(macros.get("fat_g") or 0) * ratio, 1),
+                meals=meals,
+            ))
+
+        owner = None if mine else db.get(UserModel, str(plan.user_id))
+        return AccountMeals(
+            has_plan=True,
+            plan_id=plan.id,
+            plan_type=plan.plan_type or "PERSONAL",
+            shared_from=(owner.username if owner else "the plan's owner") if not mine else None,
+            paused=(not mine) and plan.sharing_paused_at is not None,
+            today=today,
+            daily_target=target,
+            days=days,
+        )
+
+    # ── Pantry ──
+
+    def pantry(self, db: Session, current_user: dict) -> AccountPantry:
+        """The stock the user cooks from, soonest to expire first.
+
+        A shared pantry is paid for by its owner, so the owner's plan decides
+        whether it can be seen, as it does in the app.
+        """
+        user_id = str(current_user["user_id"])
+        scope = pantry_scope(db, user_id)
+        if scope.is_shared:
+            owner = db.get(UserModel, scope.holder_id)
+            access = access_for(db, scope.holder_id, Feature.PANTRY, role=owner.role if owner else None)
+        else:
+            access = access_for(db, user_id, Feature.PANTRY, role=current_user.get("role"))
+        tier = required_tier(Feature.PANTRY)
+        if _value(access) == "none":
+            return AccountPantry(access="none", required_tier=tier, shared_from=scope.owner_name)
+
+        rows = list(db.scalars(
+            select(PantryItemModel)
+            .options(joinedload(PantryItemModel.food))
+            .where(PantryItemModel.user_id == scope.holder_id, PantryItemModel.quantity_grams > 0)
+        ).unique())
+        today = to_local(datetime.utcnow()).date()
+
+        def days_left(item):
+            return (to_local(item.expires_at).date() - today).days if item.expires_at else None
+
+        lines = [
+            PantryLine(
+                food_name=item.food.name if item.food else "(removed food)",
+                image_url=item.food.image_url if item.food else None,
+                quantity_grams=item.quantity_grams,
+                unit=item.unit,
+                expires_at=item.expires_at,
+                days_left=days_left(item),
+            )
+            for item in rows
+        ]
+        # Dated items first, soonest first; undated ones after, by name.
+        lines.sort(key=lambda l: (l.days_left is None, l.days_left if l.days_left is not None else 0, l.food_name.lower()))
+        return AccountPantry(
+            access=_value(access),
+            required_tier=tier,
+            shared_from=scope.owner_name,
+            expired=sum(1 for l in lines if l.days_left is not None and l.days_left < 0),
+            expiring_soon=sum(1 for l in lines if l.days_left is not None and 0 <= l.days_left <= SOON_DAYS),
+            total=len(lines),
+            items=lines,
         )
