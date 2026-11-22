@@ -22,6 +22,7 @@ from routes.health_routes import router as health_router
 from routes.stats_routes import router as stats_router
 from routes.admin_routes import router as admin_router
 from routes.shop_routes import router as shop_router
+from routes.account_routes import router as account_router
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers.blend_reminders import blend_reminder_job
@@ -144,3 +145,4 @@ app.include_router(health_router)
 app.include_router(stats_router)
 app.include_router(admin_router)
 app.include_router(shop_router)
+app.include_router(account_router)
