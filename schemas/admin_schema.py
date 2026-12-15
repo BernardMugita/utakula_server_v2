@@ -6,11 +6,11 @@ always sent. The admin site is a new client, so it gets plain resources and
 validation strict enough that a typo cannot reach the meal planner.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Dict, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from controllers.helpers.food_roles import FoodRole
 from models.food_model import MealTypeEnum
@@ -20,6 +20,15 @@ MACRO_NUTRIENTS = ("Carbohydrate", "Protein", "Fat", "Fiber")
 BLEND_ROLE = "blend"
 FOOD_ROLES = tuple(role.value for role in FoodRole) + (BLEND_ROLE,)
 NUTRIENTS = ("carbohydrate", "protein", "fat", "fiber")
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+# The database keeps UTC without saying so. Sent as is, a browser would read it
+# as local time, three hours out in Nairobi.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 # ── Foods ────────────────────────────────────────────────────────────────────
@@ -199,6 +208,11 @@ class AdminUserRow(BaseModel):
     is_athlete: bool
     subscription_status: Optional[str]
     membership_name: Optional[str]
+    # Null where not known: accounts older than the columns, or not seen since.
+    created_at: Optional[UtcDatetime]
+    updated_at: Optional[UtcDatetime]
+    last_login_at: Optional[UtcDatetime]
+    last_active_at: Optional[UtcDatetime]
 
 
 class AdminUserDetail(AdminUserRow):
@@ -214,6 +228,46 @@ class AdminUserDetail(AdminUserRow):
 
 class RoleRequest(BaseModel):
     role: Literal["user", "admin"]
+
+
+# ── Activity & audit ─────────────────────────────────────────────────────────
+
+class AuthEventRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    event: str
+    method: Optional[str]
+    reason: Optional[str]
+    user_id: Optional[str]
+    username: Optional[str]
+    ip_address: Optional[str]
+    user_agent: Optional[str]
+
+
+class AuthEventPage(BaseModel):
+    total: int
+    items: List[AuthEventRow]
+
+
+class AuditRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    actor_id: str
+    actor_name: Optional[str]
+    actor_role: Optional[str]
+    action: str
+    entity_type: str
+    entity_id: Optional[str]
+    entity_label: Optional[str]
+    # {field: {"from": ..., "to": ...}}; what was asked for, on an export
+    changes: dict
+    ip_address: Optional[str]
+    user_agent: Optional[str]
+
+
+class AuditPage(BaseModel):
+    total: int
+    items: List[AuditRow]
 
 
 class CountItem(BaseModel):

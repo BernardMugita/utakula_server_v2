@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import HTTPException, status
 
+from utils import request_context
+
 ALGORITHM = "HS256"
 DEFAULT_TTL = timedelta(days=4)
 
@@ -29,9 +31,13 @@ def create_access_token(claims: dict, ttl: timedelta = DEFAULT_TTL) -> str:
 
 
 def decode_access_token(token: str) -> dict:
-    """Verify a token's signature and expiry and return its claims."""
+    """Verify a token's signature and expiry and return its claims.
+
+    Also notes the caller on the current request, for the audit log and the
+    record of who was active.
+    """
     try:
-        return jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+        claims = jwt.decode(token, _secret(), algorithms=[ALGORITHM])
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -42,3 +48,5 @@ def decode_access_token(token: str) -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token"
         )
+    request_context.identify(claims)
+    return claims

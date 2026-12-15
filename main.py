@@ -25,9 +25,12 @@ from routes.shop_routes import router as shop_router
 from routes.account_routes import router as account_router
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.triggers.cron import CronTrigger
+from controllers.helpers import audit  # noqa: F401  importing it starts the audit log
+from controllers.helpers.auth_events import purge_job, touch
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
 from utils.helper_utils import HelperUtils
+from utils.request_context import RequestContextMiddleware
 from connect import SessionLocal, check_connection
 import logging
 import os
@@ -98,6 +101,12 @@ async def lifespan(app: FastAPI):
         id="athlete_blend_reminders",
         replace_existing=True,
     )
+    notification_scheduler.scheduler.add_job(
+        purge_job,
+        trigger=CronTrigger(hour=3, minute=15, timezone=TIMEZONE),
+        id="auth_event_purge",
+        replace_existing=True,
+    )
     
     yield
     
@@ -107,6 +116,9 @@ async def lifespan(app: FastAPI):
     print("Notification scheduler stopped")
 
 app = FastAPI(lifespan=lifespan)
+
+# Who is calling and from where, for the audit log, sign-in history and last-active times.
+app.add_middleware(RequestContextMiddleware, on_identified=touch)
 
 # Browser origins allowed to call the API: the website and, later, the admin
 # site. The mobile app is not a browser and needs no entry. Unset means none.

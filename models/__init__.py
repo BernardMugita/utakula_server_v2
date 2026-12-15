@@ -14,6 +14,8 @@ on this one.
 """
 
 from .alert_model import AlertModel
+from .audit_log_model import AuditLogModel
+from .auth_event_model import AuthEventModel
 from .athlete_profile_model import AthleteProfileModel
 from .blend_log_model import BlendLogModel
 from .blend_notification_log_model import BlendNotificationLogModel
@@ -43,6 +45,8 @@ from .user_model import UserModel
 __all__ = [
     "AlertModel",
     "AthleteProfileModel",
+    "AuditLogModel",
+    "AuthEventModel",
     "BlendLogModel",
     "BlendNotificationLogModel",
     "BlendOrderModel",

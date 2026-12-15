@@ -1,6 +1,7 @@
+from datetime import datetime
 from email.policy import default
 import uuid
-from sqlalchemy import String
+from sqlalchemy import DateTime, String
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from passlib.context import CryptContext
 from models.models import Base
@@ -41,6 +42,19 @@ class UserModel(Base):
     # back would make the two tables a cycle. Every read checks it through
     # controllers.helpers.plan_choice, so a stale id falls back to their own.
     active_meal_plan_id: Mapped[str] = mapped_column(String(36), nullable=True)
+
+    # All UTC, and null on accounts older than these columns: the dates were not
+    # recorded then. No server default, which would stamp those accounts with
+    # the day of the migration.
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=True, default=datetime.utcnow)
+    # When the account's details last changed. Signing in does not move it.
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=True, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+    last_login_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    # Later than last_login_at for most: a token lasts days. Accurate to a few
+    # minutes; see controllers.helpers.auth_events.
+    last_active_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
 
     # Relationships
     meal_plan = relationship("MealPlanModel", back_populates="user", uselist=False, cascade="all, delete-orphan")

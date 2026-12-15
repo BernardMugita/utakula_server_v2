@@ -2,6 +2,7 @@ from fastapi import Body, HTTPException, status, Depends, Header
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from controllers.helpers import audit, auth_events
 from models.user_model import UserModel
 from schemas.user_schema import DeleteAccountResponse, RetrieveUserResponse, UpdateAccountResponse, UserUpdate
 from utils.helper_utils import HelperUtils
@@ -191,8 +192,10 @@ class UserController:
                     detail="User not found"
                 )
             
+            audit.forget_user(db, user.id)
             db.delete(user)
             db.commit() 
+            auth_events.record(db, auth_events.AuthEvent.ACCOUNT_DELETED, anonymous=True)
             
             return {
                 "status": "success",

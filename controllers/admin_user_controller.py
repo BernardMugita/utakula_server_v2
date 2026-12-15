@@ -1,7 +1,7 @@
 """Users and the numbers about them, as the admin site shows them.
 
-The users table carries no signup date, so nothing here is a trend over time;
-every figure is a count of what is true now.
+Every figure in the stats is a count of what is true now. Signup dates are only
+known for accounts made since they began to be recorded.
 """
 
 from collections import Counter
@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from controllers.helpers import audit
 from models.athlete_profile_model import AthleteProfileModel
 from models.blend_order_model import BlendOrderModel
 from models.food_feedback_model import FoodFeedbackModel
@@ -106,11 +107,22 @@ class AdminUserController:
                 is_athlete=user.id in athletes,
                 subscription_status=_value(sub.subscription_status) if sub else None,
                 membership_name=names.get(sub.membership_id) if sub else None,
+                created_at=user.created_at,
+                updated_at=user.updated_at,
+                last_login_at=user.last_login_at,
+                last_active_at=user.last_active_at,
             ))
         return rows
 
-    def list_users(self, db: Session, search: Optional[str] = None) -> List[AdminUserRow]:
-        query = select(UserModel).order_by(func.lower(UserModel.username))
+    def list_users(self, db: Session, search: Optional[str] = None, sort: str = "name") -> List[AdminUserRow]:
+        """``sort``: name, or one of the dates, newest first with unknown dates last."""
+        by_name = func.lower(UserModel.username)
+        query = select(UserModel)
+        if sort == "name":
+            query = query.order_by(by_name)
+        else:
+            when = getattr(UserModel, sort)
+            query = query.order_by(when.is_(None), when.desc(), by_name)
         if search:
             like = f"%{search.strip().lower()}%"
             query = query.where(or_(
@@ -207,7 +219,7 @@ class AdminUserController:
         ).first()
         household = {"name": household_row.name} if household_row else None
 
-        return AdminUserDetail(
+        detail = AdminUserDetail(
             **row.model_dump(),
             metrics=None if metrics is None else {
                 "gender": metrics.gender,
@@ -226,6 +238,9 @@ class AdminUserController:
             feedback=_feedback(db, FoodFeedbackModel.user_id == user.id),
             orders=db.scalar(select(func.count()).where(BlendOrderModel.user_id == user.id)) or 0,
         )
+        # This page shows someone's health and payment details, so opening it is logged.
+        audit.record(db, audit.Action.VIEW, "user", user.id, user.username)
+        return detail
 
     def set_role(self, db: Session, user_id: str, request: RoleRequest, current_user: dict) -> AdminUserRow:
         user = db.get(UserModel, user_id)

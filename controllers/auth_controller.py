@@ -1,5 +1,7 @@
 # user_controller.py
 from sqlalchemy.orm import Session
+from controllers.helpers import auth_events
+from controllers.helpers.auth_events import GOOGLE, PASSWORD, AuthEvent
 from models.user_model import UserModel
 from schemas.user_schema import (
     OTPRequest, 
@@ -90,6 +92,7 @@ class AuthController:
             db.add(new_user)
             db.commit()
             db.refresh(new_user)
+            auth_events.record(db, AuthEvent.SIGNUP, new_user.id, PASSWORD)
             
             # send welcome email
             email_service.send_welcome_email(new_user.email, new_user.username)
@@ -133,6 +136,7 @@ class AuthController:
 
             if not existing_user:
                 # Return 400 error if user not found
+                auth_events.record(db, AuthEvent.LOGIN_FAILED, None, PASSWORD, "unknown_account")
                 return JSONResponse(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     content=AuthResponse(
@@ -145,6 +149,7 @@ class AuthController:
             # Verify the password
             if not existing_user.verify_password(user_data.password):
                 # Return 401 error if password is incorrect
+                auth_events.record(db, AuthEvent.LOGIN_FAILED, existing_user.id, PASSWORD, "wrong_password")
                 return JSONResponse(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     content=AuthResponse(
@@ -163,6 +168,8 @@ class AuthController:
                 )
             )
         
+            auth_events.record(db, AuthEvent.LOGIN, existing_user.id, PASSWORD)
+
             # Return 200 success response with token payload
             return JSONResponse(
                 status_code=status.HTTP_200_OK,
@@ -219,6 +226,7 @@ class AuthController:
             
             if decoded_data.get("status") == "error":
                 logger.error(f"Token validation failed: {decoded_data.get('message')}")
+                auth_events.record(db, AuthEvent.LOGIN_FAILED, None, GOOGLE, "invalid_google_token")
                 return JSONResponse(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     content=AuthResponse(
@@ -253,6 +261,7 @@ class AuthController:
             if existing_google_user:
                 logger.info(f"Existing Google user found: {existing_google_user.email}")
                 token = self.generate_jwt_token(existing_google_user.to_dict())
+                auth_events.record(db, AuthEvent.LOGIN, existing_google_user.id, GOOGLE)
                 return JSONResponse(
                     status_code=status.HTTP_200_OK,
                     content=AuthResponse(
@@ -273,6 +282,9 @@ class AuthController:
                 if existing_email_user.google_oauth_id:
                     # Email already linked to different Google account
                     logger.warning(f"Email already linked to Google account: {user_data['email']}")
+                    auth_events.record(
+                        db, AuthEvent.LOGIN_FAILED, existing_email_user.id, GOOGLE, "other_google_account"
+                    )
                     return JSONResponse(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         content=AuthResponse(
@@ -294,6 +306,8 @@ class AuthController:
                     db.refresh(existing_email_user)
                     
                     token = self.generate_jwt_token(existing_email_user.to_dict())
+                    auth_events.record(db, AuthEvent.GOOGLE_LINKED, existing_email_user.id, GOOGLE)
+                    auth_events.record(db, AuthEvent.LOGIN, existing_email_user.id, GOOGLE)
                     
                     logger.info("Google account linked successfully")
                     return JSONResponse(
@@ -319,6 +333,8 @@ class AuthController:
             db.refresh(new_user)
             
             token = self.generate_jwt_token(new_user.to_dict())
+            auth_events.record(db, AuthEvent.SIGNUP, new_user.id, GOOGLE)
+            auth_events.record(db, AuthEvent.LOGIN, new_user.id, GOOGLE)
             
             logger.info("New user created successfully via Google OAuth")
             return JSONResponse(
@@ -374,6 +390,7 @@ class AuthController:
 
             existing_user._password_hash = issue_otp_token(otp)
             db.commit()
+            auth_events.record(db, AuthEvent.RESET_REQUESTED, existing_user.id)
 
             return JSONResponse(
                 status_code=status.HTTP_200_OK,
@@ -429,6 +446,7 @@ class AuthController:
                 )
 
             if not verify_otp_token(user._password_hash, reset_data.otp):
+                auth_events.record(db, AuthEvent.RESET_FAILED, user.id, reason="invalid_code")
                 return JSONResponse(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     content=AuthResponse(
@@ -441,6 +459,7 @@ class AuthController:
             # Consumes the code: the column goes back to holding a password hash.
             user.set_password(reset_data.new_password)
             db.commit()
+            auth_events.record(db, AuthEvent.RESET_COMPLETED, user.id)
 
             # A completed reset clears the budget so the account is not locked
             # out of a second, legitimate reset.
