@@ -1,36 +1,62 @@
 # controllers/meal_plan_controller.py
 import logging
+from datetime import date
 from fastapi import HTTPException, Header, status
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 import uuid
 
 from models.calorie_model import CalorieModel
 from models.meal_plan_model import MealPlanModel
+from models.meal_plan_share_model import MealPlanShareModel
 from models.meal_plan_day_model import MealPlanDayModel
 from models.meal_plan_meal_model import MealPlanMealModel
 from models.meal_plan_food_item_model import MealPlanFoodItemModel
 from models.food_model import FoodModel
 from models.user_model import UserModel
 from models.user_metrics_model import UserMetricsModel
+from models.pantry_item_model import PantryItemModel
 
-from schemas.calorie_schema import CalorieRead
 from schemas.meal_plan_schema import (
     MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse,
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse,
-    SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse
+    SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse,
+    PlanSource
 )
 from schemas.food_schema import FoodRead
 
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
+from controllers.helpers.blend_ledger import kcal_logged_today
+from controllers.helpers.pantry_ledger import PantryLedger, Recipes
+from controllers.helpers.pantry_scope import ensure_pantry_access
+from controllers.helpers.feature_access import Access, Feature, access_for, ensure_access
+from models.food_feedback_model import FeedbackSignal
+from controllers.helpers.feedback_helpers import (
+    diff_signals,
+    food_ids_in_plan,
+    record_signals,
+    standings_for,
+)
 from controllers.helpers.tdee_calculator import TDEECalculator
-from utils.enums import BodyGoal
+from controllers.household_controller import FAMILY, PERSONAL, family_week
+from models.household_model import HouseholdModel
+from controllers.meal_plan_share_controller import (
+    announce_plan_update,
+    editable_plan_for,
+    shared_week,
+    sync_sharing,
+)
+from utils.enums import BodyGoal, ShareStatus
 
 utils = HelperUtils()
 
 logger = logging.getLogger(__name__)
-logging.basicConfig(filename='logs/logs.log', level=logging.INFO)
+
+VALID_SIGNALS = {
+    FeedbackSignal.KEPT, FeedbackSignal.REMOVED,
+    FeedbackSignal.SWAPPED, FeedbackSignal.DISLIKED,
+}
 
 
 class MealPlanController:
@@ -40,6 +66,32 @@ class MealPlanController:
     # -------------------------------------------------------------------------
     # PRIVATE HELPERS
     # -------------------------------------------------------------------------
+
+    @staticmethod
+    def plannable_foods(db: Session) -> list:
+        """Every food the planner may serve, as FoodRead.
+
+        Base ingredients — flour, oil, dry rice — are foods so they can be
+        bought and kept in a pantry, but nobody should be served 300 g of
+        wheat flour as a staple.
+        """
+        food_list = (
+            db.query(FoodModel)
+            .options(
+                joinedload(FoodModel.calories),
+                # Eager, because FoodRead declares `ingredients`: read off
+                # each model lazily that would be a query per food.
+                selectinload(FoodModel.ingredients),
+            )
+            .filter(FoodModel.is_plannable.is_(True))
+            .all()
+        )
+        # Read off the model rather than named field by field. The
+        # hand-written version had to be kept in step with the schema by
+        # hand and was not: `is_plannable` would have arrived as its
+        # default True, leaving the guard inside the generator unable to
+        # recognise an ingredient even when handed one.
+        return [FoodRead.model_validate(food) for food in food_list]
 
     def _sort_day_plans(self, day_plans: list) -> list:
         """
@@ -93,7 +145,8 @@ class MealPlanController:
                         meal_id=meal.id,
                         food_id=food["id"],
                         grams=food.get("grams", 0.0),
-                        servings=food.get("servings", 1.0)
+                        servings=food.get("servings", 1.0),
+                        member_portions=food.get("member_portions"),
                     )
                     db.add(food_item)
 
@@ -106,6 +159,51 @@ class MealPlanController:
             MealPlanDayModel.meal_plan_id == meal_plan_id
         ).delete(synchronize_session=False)
 
+    @staticmethod
+    def _load_foods_for_plan(db: Session, day_plans: list) -> dict:
+        """Fetch every food referenced by a plan in one query, keyed by id.
+
+        The calorie row is eager-loaded because every caller reads it; leaving
+        it lazy would just move the N+1 one level down.
+        """
+        food_ids = {
+            food_item.food_id
+            for day_plan in day_plans
+            for meal in day_plan.meals
+            for food_item in meal.food_items
+        }
+
+        if not food_ids:
+            return {}
+
+        foods = (
+            db.query(FoodModel)
+            .options(joinedload(FoodModel.calories))
+            .filter(FoodModel.id.in_(food_ids))
+            .all()
+        )
+        return {food.id: food for food in foods}
+
+    @staticmethod
+    def _portion_macros(breakdown: dict, ratio: float) -> dict:
+        """Scale a stored breakdown to a portion.
+
+        Reads defensively: the breakdown is a free-form JSON column, so a food
+        missing a nutrient key would otherwise raise KeyError mid-response.
+        """
+        breakdown = breakdown or {}
+
+        def amount(nutrient: str) -> float:
+            entry = breakdown.get(nutrient) or {}
+            return round((entry.get("amount") or 0) * ratio, 2)
+
+        return {
+            "protein_g": amount("protein"),
+            "carbs_g": amount("carbohydrate"),
+            "fat_g": amount("fat"),
+            "fiber_g": amount("fiber"),
+        }
+
     def _hydrate_meal_plan(self, db: Session, meal_plan: MealPlanModel) -> dict:
         """
         Build the response payload from the normalized tables, hydrating
@@ -117,33 +215,33 @@ class MealPlanController:
         # Sort day plans chronologically (Sunday to Saturday)
         sorted_day_plans = self._sort_day_plans(meal_plan.day_plans)
 
+        # One query for every food in the plan, rather than one per food item
+        # inside the nested loop below (~84 round trips for a seven-day plan).
+        foods_by_id = self._load_foods_for_plan(db, sorted_day_plans)
+
         for day_plan in sorted_day_plans:
             meals_response = {"breakfast": [], "lunch": [], "supper": []}
             total_macros = {"protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0, "fiber_g": 0.0}
 
             for meal in day_plan.meals:
                 for food_item in meal.food_items:
-                    food = db.query(FoodModel).filter(
-                        FoodModel.id == food_item.food_id
-                    ).first()
+                    food = foods_by_id.get(food_item.food_id)
 
                     if not food:
                         logger.warning(f"Food {food_item.food_id} not found — skipping.")
                         continue
 
-                    # Calculate macros for this portion based on grams
-                    ratio = food_item.grams / food.reference_portion_grams
-                    breakdown = food.calories.breakdown
+                    if not food.calories:
+                        logger.warning(f"Food {food.id} has no calorie data — skipping.")
+                        continue
 
-                    portion_macros = {
-                        "protein_g": round(breakdown["protein"]["amount"] * ratio, 2),
-                        "carbs_g": round(breakdown["carbohydrate"]["amount"] * ratio, 2),
-                        "fat_g": round(breakdown["fat"]["amount"] * ratio, 2),
-                        "fiber_g": round(breakdown["fiber"]["amount"] * ratio, 2),
-                    }
+                    reference = food.reference_portion_grams or 100
+                    ratio = food_item.grams / reference
+
+                    portion_macros = self._portion_macros(food.calories.breakdown, ratio)
 
                     total_calories_for_portion = round(
-                        (food.calories.total / food.reference_portion_grams) * food_item.grams, 2
+                        (food.calories.total / reference) * food_item.grams, 2
                     )
 
                     # Accumulate daily macros
@@ -157,10 +255,11 @@ class MealPlanController:
                         "servings": food_item.servings,
                         "image_url": food.image_url,
                         "calories_per_100g": round(
-                            food.calories.total / food.reference_portion_grams * 100, 2
+                            food.calories.total / reference * 100, 2
                         ),
                         "total_calories": total_calories_for_portion,
-                        "macros": portion_macros
+                        "macros": portion_macros,
+                        "member_portions": food_item.member_portions,
                     })
 
             days_response.append({
@@ -174,12 +273,52 @@ class MealPlanController:
             "id": meal_plan.id,
             "user_id": str(meal_plan.user_id),
             "members": meal_plan.members,
-            "meal_plan": days_response
+            "meal_plan": days_response,
+            "plan_type": meal_plan.plan_type or "PERSONAL",
+            "household_id": meal_plan.household_id,
+            "family_reference_kcal": meal_plan.family_reference_kcal,
         }
 
     # -------------------------------------------------------------------------
     # ENDPOINTS
     # -------------------------------------------------------------------------
+
+    def _apply_plan_type(self, db: Session, plan: MealPlanModel, data, payload: dict):
+        """Make ``plan`` the caller's family plan, or a personal one again.
+
+        Returns a response to send instead when the request cannot be done.
+        Turning a plan into a family plan is Elite; keeping or editing one is
+        not, because meal planning is free.
+        """
+        if getattr(data, "plan_type", None) == PERSONAL:
+            plan.plan_type = PERSONAL
+            plan.household_id = None
+            plan.family_reference_kcal = None
+            return None
+        if not data.household_id:
+            return None
+
+        household = db.get(HouseholdModel, data.household_id)
+        if household is None or str(household.owner_id) != str(payload['user_id']):
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={"status": "error", "message": "That household was not found.", "payload": ""},
+            )
+        reference = data.family_reference_kcal or plan.family_reference_kcal
+        if not reference:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={
+                    "status": "error",
+                    "message": "A family plan needs the target it was built for (family_reference_kcal).",
+                    "payload": "",
+                },
+            )
+        ensure_access(db, payload['user_id'], Feature.FAMILY_MEAL_PLAN, role=payload.get('role'))
+        plan.plan_type = FAMILY
+        plan.household_id = household.id
+        plan.family_reference_kcal = reference
+        return None
 
     def create_meal_plan(self, meal_plan_data: MealPlanCreate, db: Session, authorization: str = Header(...)):
         """
@@ -216,6 +355,11 @@ class MealPlanController:
                 members=[],
                 meal_plan=meal_plan_dict
             )
+
+            refusal = self._apply_plan_type(db, new_meal_plan, meal_plan_data, payload)
+            if refusal:
+                return refusal
+            new_meal_plan.meal_plan = meal_plan_dict = family_week(db, new_meal_plan, meal_plan_dict)
 
             db.add(new_meal_plan)
             db.flush()  # Get new_meal_plan.id before populating children
@@ -294,6 +438,46 @@ class MealPlanController:
                 ).dict()
             )
 
+    def submit_food_feedback(self, db: Session, request, current_user: dict):
+        """Record an explicit judgement about a food.
+
+        Edits already teach the model passively; this is for the user who wants
+        to say "stop suggesting this" without waiting to be offered it again.
+        """
+        if request.signal not in VALID_SIGNALS:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content=FoodFeedbackResponse(
+                    status="error",
+                    message=f"Unknown signal. Expected one of: {', '.join(sorted(VALID_SIGNALS))}",
+                ).dict(),
+            )
+
+        try:
+            if not db.query(FoodModel).filter(FoodModel.id == request.food_id).first():
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content=FoodFeedbackResponse(
+                        status="error", message="That food does not exist."
+                    ).dict(),
+                )
+
+            record_signals(db, current_user["user_id"], [(request.food_id, request.signal)])
+            db.commit()
+
+            return FoodFeedbackResponse(
+                status="success", message="Thanks — we will factor that into your next plan."
+            )
+        except Exception:
+            db.rollback()
+            logger.exception("Error recording food feedback")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content=FoodFeedbackResponse(
+                    status="error", message="Could not record your feedback."
+                ).dict(),
+            )
+
     def update_user_meal_plan(self, db: Session, meal_plan_data: MealPlanUpdate, authorization: str):
         """
         Update user's meal plan.
@@ -312,6 +496,22 @@ class MealPlanController:
             meal_plan_info = db.query(MealPlanModel).filter(
                 MealPlanModel.user_id == payload['user_id']
             ).first()
+
+            # Someone else's plan: only as an editor of a share that is not
+            # paused. Naming one's own plan by id is the same as not naming it.
+            target_id = meal_plan_data.meal_plan_id
+            if target_id and (meal_plan_info is None or target_id != meal_plan_info.id):
+                meal_plan_info, refusal = editable_plan_for(db, payload['user_id'], target_id)
+                if refusal:
+                    code, reason = refusal
+                    return JSONResponse(
+                        status_code=code,
+                        content=UpdateMealPlanResponse(
+                            status="error",
+                            message=reason,
+                            payload=reason
+                        ).dict()
+                    )
 
             if not meal_plan_info:
                 return JSONResponse(
@@ -338,6 +538,28 @@ class MealPlanController:
                     ).dict()
                 )
 
+            # Before anything changes: if sharing has just paused, members keep
+            # the week as it stands now, not the one about to be saved.
+            sync_sharing(db, meal_plan_info)
+
+            # What the user changed is the most honest signal we get about
+            # our own suggestions, and it costs the client nothing to collect.
+            record_signals(
+                db,
+                payload['user_id'],
+                diff_signals(
+                    food_ids_in_plan(meal_plan_info.meal_plan),
+                    food_ids_in_plan(meal_plan_dict),
+                ),
+            )
+
+            # Only the owner decides what kind of plan it is.
+            if str(meal_plan_info.user_id) == str(payload['user_id']):
+                refusal = self._apply_plan_type(db, meal_plan_info, meal_plan_data, payload)
+                if refusal:
+                    return refusal
+            meal_plan_dict = family_week(db, meal_plan_info, meal_plan_dict)
+
             # Update JSON blob (rollback copy)
             meal_plan_info.meal_plan = meal_plan_dict
 
@@ -348,6 +570,13 @@ class MealPlanController:
 
             db.commit()
             db.refresh(meal_plan_info)
+
+            # Best effort: the plan is saved whether or not anyone is told.
+            try:
+                announce_plan_update(db, meal_plan_info, payload['user_id'])
+            except Exception:
+                db.rollback()
+                logger.warning("Could not announce a plan update", exc_info=True)
 
             return {
                 "status": "success",
@@ -389,19 +618,18 @@ class MealPlanController:
                     detail="Invalid token: user_id not found in payload"
                 )
 
-            list_of_meal_plans = db.query(MealPlanModel).filter(
-                MealPlanModel.members.contains(user_id)
-            ).all()
-
-            if not list_of_meal_plans:
-                return JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=FetchMemberPlansResponse(
-                        status="error",
-                        message="No meal plans found for this user!",
-                        payload="404"
-                    ).dict()
+            # Accepted shares, not the members JSON: a JSON "contains" on a
+            # list of ids matched substrings, and knew nothing of pending or
+            # departed members. No plans is an answer, not a 404.
+            list_of_meal_plans = (
+                db.query(MealPlanModel)
+                .join(MealPlanShareModel, MealPlanShareModel.meal_plan_id == MealPlanModel.id)
+                .filter(
+                    MealPlanShareModel.user_id == user_id,
+                    MealPlanShareModel.status == ShareStatus.ACCEPTED.value,
                 )
+                .all()
+            )
 
             response_payload = []
             for plan in list_of_meal_plans:
@@ -416,6 +644,7 @@ class MealPlanController:
                     )
 
                 hydrated = self._hydrate_meal_plan(db, plan)
+                hydrated["meal_plan"] = shared_week(db, plan)
                 hydrated["owner"] = owner_user.username
                 response_payload.append(hydrated)
 
@@ -473,6 +702,10 @@ class MealPlanController:
 
             calculated_tdee = None
             target_calories = None
+            # Protein targets scale with bodyweight, not with intake. When the
+            # user has no metrics the generator falls back to a percentage
+            # split rather than refusing to plan.
+            weight_kg = None
 
             if meal_plan_preferences.use_calculated_tdee:
                 user_metrics = db.query(UserMetricsModel).filter(
@@ -491,6 +724,7 @@ class MealPlanController:
                     )
 
                 calculated_tdee = user_metrics.calculated_tdee
+                weight_kg = user_metrics.weight_kg
                 target_calories = TDEECalculator.adjust_for_body_goal(
                     calculated_tdee,
                     meal_plan_preferences.body_goal
@@ -518,70 +752,176 @@ class MealPlanController:
                     detail="Daily calorie target seems unusually high. Please verify."
                 )
 
-            # Fetch and convert foods
-            food_list = db.query(FoodModel).all()
+            # ── Athlete-0 reconciliation ─────────────────────────────────────
+            # Blends are food. Left out of the target, a Muscle Gain athlete on
+            # 2,800 kcal drinking a 650 kcal recovery blend eats 3,450 and gains
+            # fat while the app congratulates them. Floored at BMR so the
+            # correction can never prescribe a starvation day.
+            blend_kcal_today = kcal_logged_today(db, user_id)
 
-            if not food_list:
+            if blend_kcal_today > 0:
+                bmr_floor = 1200.0
+                if meal_plan_preferences.use_calculated_tdee and user_metrics:
+                    lbm = TDEECalculator.calculate_lean_body_mass(
+                        user_metrics.weight_kg, user_metrics.body_fat_percentage
+                    )
+                    bmr_floor = TDEECalculator.calculate_bmr_katch_mcardle(lbm)
+
+                target_calories = max(target_calories - blend_kcal_today, bmr_floor)
+                logger.info(
+                    f"Athlete-0 reconciliation: subtracted {blend_kcal_today:.0f} kcal "
+                    f"from logged blends. Adjusted meal plan target to {target_calories:.0f} kcal (BMR floor: {bmr_floor:.0f})"
+                )
+
+            # Fetch and convert foods. Base ingredients — flour, oil, dry rice —
+            # are foods so they can be bought and kept in a pantry, but nobody
+            # should be served 300 g of wheat flour as a staple.
+            food_read_list = self.plannable_foods(db)
+
+            if not food_read_list:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="No foods available in the database."
                 )
 
-            food_read_list = [
-                FoodRead(
-                    food_id=food.id,
-                    name=food.name,
-                    calories=CalorieRead(
-                        calorie_id=food.calories.id,
-                        food_id=food.calories.food_id,
-                        total=food.calories.total,
-                        breakdown=food.calories.breakdown
-                    ),
-                    reference_portion_grams=food.reference_portion_grams,
-                    dietary_tags=food.dietary_tags,
-                    allergens=food.allergens,
-                    suitable_for_conditions=food.suitable_for_conditions,
-                    image_url=food.image_url,
-                    macro_nutrient=food.macro_nutrient,
-                    meal_type=food.meal_type
-                ) for food in food_list
-            ]
-
             logger.info(f"Loaded {len(food_read_list)} foods for user {user_id}")
 
             # Filter by dietary requirements
-            filtered_foods = await MealPlanHelpers.filter_by_dietary_requirements(
-                db,
+            outcome = MealPlanHelpers.filter_with_diagnostics(
                 meal_plan_preferences.dietary_restrictions or [],
                 meal_plan_preferences.allergies or [],
                 meal_plan_preferences.medical_conditions or [],
                 food_read_list
             )
 
-            if not filtered_foods:
+            # Generating a week from a handful of survivors is what reads as
+            # random. Name the requirement that emptied the pool instead.
+            if not outcome.is_viable:
+                logger.warning("Candidate pool not viable: %s", outcome.summary())
                 return JSONResponse(
                     status_code=status.HTTP_200_OK,
                     content=SuggestMealPlanResponse(
                         status="warning",
-                        message="No foods match your dietary requirements. Please adjust your preferences.",
+                        message=outcome.explain(),
                         payload=[]
                     ).dict()
                 )
 
+            filtered_foods = outcome.foods
             logger.info(f"After dietary filtering: {len(filtered_foods)} foods available")
 
-            # Generate the meal plan — returns list of day dicts with SelectedFood objects
-            meal_plan = await MealPlanHelpers.generate_user_meal_plan(
-                db,
-                filtered_foods,
-                target_calories,
-                meal_plan_preferences.body_goal
-            )
+            # Seeded on the user and the ISO week, so asking twice in the same
+            # week returns the same plan rather than reshuffling underneath them.
+            iso_year, iso_week, _ = date.today().isocalendar()
+
+            seed_parts = (user_id, iso_year, iso_week)
+            standings = standings_for(db, user_id)
+
+            # Both modes run the same pipeline; pantry mode restricts the
+            # candidate pool to stock and tracks what it consumes.
+            if meal_plan_preferences.mode == PlanSource.PANTRY:
+                # Planning from stock is a paid feature; planning from the
+                # library is not. The 402 passes through the HTTPException
+                # re-raise below.
+                # From the stock they cook from: a partner's or household's,
+                # when they follow a shared plan.
+                scope = ensure_pantry_access(db, user_id, role=payload.get('role'))
+
+                pantry_items = db.query(PantryItemModel).filter(
+                    PantryItemModel.user_id == scope.holder_id,
+                    PantryItemModel.quantity_grams > 0,
+                ).all()
+
+                if not pantry_items:
+                    return JSONResponse(
+                        status_code=status.HTTP_200_OK,
+                        content=SuggestMealPlanResponse(
+                            status="warning",
+                            message=(
+                                "Your pantry is empty. Add what you have at home, "
+                                "or generate a plan from the food library instead."
+                            ),
+                            payload=[]
+                        ).dict()
+                    )
+
+                # The recipes come off the whole catalogue, not the filtered
+                # pool: flour is an ingredient of mandazi whether or not flour
+                # is something the planner would ever serve, and the pool has
+                # every ingredient filtered out of it by definition.
+                ledger = PantryLedger.from_items(
+                    pantry_items, recipes=Recipes.from_foods(food_read_list)
+                )
+
+                # A pantry that holds flour, dry rice and raw beef is a full
+                # pantry, and the ledger can now see that it is: those make
+                # mandazi, pilau and ugali. What it cannot make is anything at
+                # all, and that is the only case worth its own answer.
+                if not ledger.usable_foods(filtered_foods):
+                    return JSONResponse(
+                        status_code=status.HTTP_200_OK,
+                        content=SuggestMealPlanResponse(
+                            status="warning",
+                            message=(
+                                "There is not enough in your stock to make a "
+                                "meal out of yet — not of any one thing, and "
+                                "not of anything you could cook. Add more of "
+                                "what you have, or generate a plan from the "
+                                "food library and shop for the rest."
+                            ),
+                            payload=[]
+                        ).dict()
+                    )
+
+                result = await MealPlanHelpers.generate_from_pantry(
+                    filtered_foods,
+                    ledger,
+                    target_calories,
+                    meal_plan_preferences.body_goal,
+                    weight_kg=weight_kg,
+                    seed_parts=seed_parts,
+                    standings=standings,
+                )
+
+                return {
+                    "status": "success",
+                    "message": "Meal plan suggested from your home stock",
+                    "payload": {
+                        "id": "",
+                        "members": [],
+                        "meal_plan": result.days,
+                        "calculated_tdee": calculated_tdee,
+                        "target_calories": target_calories,
+                        "source": PlanSource.PANTRY,
+                        "days_covered": result.days_covered,
+                        "meals_covered": result.meals_covered,
+                        "meals_total": result.meals_total,
+                        "fully_covered": result.fully_covered,
+                        "coverage_message": result.summary(),
+                        # Only Plus and up, which today is everyone who got
+                        # past the pantry gate — but the flag is checked on its
+                        # own so a tier can carry one without the other.
+                        "shopping_list": (
+                            result.shopping_list
+                            if access_for(db, user_id, Feature.SHOPPING_LIST, role=payload.get('role')) == Access.FULL
+                            else []
+                        ),
+                    }
+                }
 
             # meal_plan is already in DayMealPlan-compatible shape:
             # [{ day, meal_plan: { breakfast, lunch, supper }, total_calories, total_macros }]
             # SelectedFood objects inside are Pydantic models — serializable directly.
             # The app can pass this payload straight to /meal_plans/add_new_plan. ✅
+            meal_plan = await MealPlanHelpers.generate_user_meal_plan(
+                db,
+                filtered_foods,
+                target_calories,
+                meal_plan_preferences.body_goal,
+                weight_kg=weight_kg,
+                seed_parts=seed_parts,
+                standings=standings,
+            )
 
             return {
                 "status": "success",
@@ -591,7 +931,8 @@ class MealPlanController:
                     "members": [],
                     "meal_plan": meal_plan,
                     "calculated_tdee": calculated_tdee,
-                    "target_calories": target_calories
+                    "target_calories": target_calories,
+                    "source": PlanSource.LIBRARY,
                 }
             }
 

@@ -5,7 +5,8 @@ from connect import SessionLocal
 
 # from controllers.meal_plan_controller import MealPlanController
 from controllers.new_meal_plan_controller import MealPlanController
-from schemas.meal_plan_schema import MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse, MealPlanCreate, MealPlanUpdate, RetrieveMealPlanResponse, SuggestMealPlanResponse, UpdateMealPlanResponse
+from utils.auth_dependency import get_current_user
+from schemas.meal_plan_schema import MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse, MealPlanCreate, MealPlanUpdate, RetrieveMealPlanResponse, SuggestMealPlanResponse, UpdateMealPlanResponse, FoodFeedbackRequest, FoodFeedbackResponse
 
 router = APIRouter()
 meal_plan_controller = MealPlanController()
@@ -53,3 +54,12 @@ async def fetch_member_meal_plans(
     authorization: str = Header(...)
 ):
     return meal_plan_controller.get_member_meal_plans(db, authorization)
+
+@router.post("/meal_plans/food_feedback", response_model=FoodFeedbackResponse)
+async def submit_food_feedback(
+    feedback: FoodFeedbackRequest = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
+):
+    """Tell us a suggested food was wrong, without waiting to be offered it again."""
+    return meal_plan_controller.submit_food_feedback(db, feedback, current_user)

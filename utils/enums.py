@@ -4,6 +4,21 @@ class BodyGoal(str, Enum):
     WEIGHT_LOSS = "Weight Loss"
     MUSCLE_GAIN = "Muscle Gain"
     MAINTENANCE = "Maintenance"
+
+class TrainingFocus(str, Enum):
+    ENDURANCE = "endurance"
+    STRENGTH = "strength"
+    TEAM_SPORT = "team_sport"
+    GENERAL = "general"
+
+class BlendSlot(str, Enum):
+    PRE = "pre"
+    POST = "post"
+
+class SessionDuration(str, Enum):
+    SHORT = "short"      # under 45 min
+    NORMAL = "normal"    # 45–90 min
+    LONG = "long"        # over 90 min
     
 class DietaryRestriction(str, Enum):
     VEGAN = "vegan"
@@ -73,3 +88,52 @@ class PaymentStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     REFUNDED = "refunded"
+
+class BlendOrderStatus(str, Enum):
+    AWAITING_PAYMENT = "awaiting_payment"  # M-PESA prompt sent, not yet paid
+    PAYMENT_FAILED = "payment_failed"      # cancelled, wrong PIN, timed out
+    CONFIRMED = "confirmed"                # paid; queued for packing
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"                # by an admin, after payment
+
+
+class TrainingDay(str, Enum):
+    MONDAY = "mon"
+    TUESDAY = "tue"
+    WEDNESDAY = "wed"
+    THURSDAY = "thu"
+    FRIDAY = "fri"
+    SATURDAY = "sat"
+    SUNDAY = "sun"
+
+
+class AlertType(str, Enum):
+    """What an in-app alert is about. The app picks its icon and action off it."""
+    PLAN_INVITE = "plan_invite"            # someone wants to share a plan with you
+    INVITE_ACCEPTED = "invite_accepted"    # to the owner
+    INVITE_DECLINED = "invite_declined"    # to the owner
+    MEMBER_LEFT = "member_left"            # to the owner
+    MEMBER_REMOVED = "member_removed"      # to the member the owner removed
+    PLAN_UPDATED = "plan_updated"          # a plan you share in changed
+    ACCESS_PAUSED = "access_paused"        # sharing on a plan stopped
+    ACCESS_RESUMED = "access_resumed"      # and started again
+    ORDER_UPDATE = "order_update"          # a blend kit order moved on
+    SUBSCRIPTION_ENDING = "subscription_ending"  # will not renew, ends soon
+    SUBSCRIPTION_GRACE = "subscription_grace"    # did not renew; grace started
+    SUBSCRIPTION_ENDED = "subscription_ended"    # back on Free
+
+
+
+class ShareStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    REVOKED = "revoked"    # the owner removed them
+    LEFT = "left"          # they removed themselves
+    EXPIRED = "expired"    # never answered
+
+
+class ShareRole(str, Enum):
+    VIEWER = "viewer"
+    EDITOR = "editor"      # the owner turns this on per member

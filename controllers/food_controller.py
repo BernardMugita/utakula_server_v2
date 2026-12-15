@@ -1,7 +1,7 @@
 from typing import List
 from fastapi import Body, HTTPException, status, Depends, Header
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from controllers.calorie_controller import CalorieController
 from models.calorie_model import CalorieModel
@@ -248,39 +248,23 @@ class FoodController:
             token = authorization[7:]
             utils.validate_JWT(token)
 
-            # Retrieve all foods
-            foods = db.query(FoodModel).all()
-            
-            # Create a list to store foods with calorie breakdown
-            food_list = []
-            
-            for food in foods:
-                # Retrieve calorie data for each food
-                food_calories = db.query(CalorieModel).filter(CalorieModel.food_id == str(food.id)).first()
-                
-                # Create calorie breakdown data if available
-                calorie_data = None
-                if food_calories:
-                    calorie_data = CalorieRead(
-                        calorie_id=str(food_calories.id),  # Changed from id= to calorie_id=
-                        food_id=str(food_calories.food_id),
-                        total=food_calories.total,
-                        breakdown=food_calories.breakdown
-                    )
+            # Two extra queries rather than one per food: the calorie row used
+            # to be fetched inside the loop, so a catalogue of 81 foods cost 82
+            # round trips.
+            foods = (
+                db.query(FoodModel)
+                .options(
+                    selectinload(FoodModel.calories),
+                    selectinload(FoodModel.ingredients),
+                )
+                .all()
+            )
 
-                # Append each food with calorie data to the food list
-                food_list.append(FoodRead(
-                    food_id=food.id,  # Changed from id= to food_id=
-                    image_url=food.image_url,
-                    name=food.name,
-                    reference_portion_grams=food.reference_portion_grams,
-                    macro_nutrient=food.macro_nutrient,
-                    meal_type=food.meal_type,
-                    calories=calorie_data,  # Changed from calorie_breakdown= to calories=
-                    allergens=food.allergens,
-                    dietary_tags=food.dietary_tags,
-                    suitable_for_conditions=food.suitable_for_conditions
-                ))
+            # Read off the model rather than assembled by hand. The hand-written
+            # version named each field, so every column added since had to be
+            # remembered in three separate places — and `role` was not, in any
+            # of them. Whatever the schema declares now travels on its own.
+            food_list = [FoodRead.model_validate(food) for food in foods]
 
             return {
                 "status": "success",
@@ -324,41 +308,24 @@ class FoodController:
             utils.validate_JWT(token)  
 
             # If token is valid, proceed to get the food by ID
-            single_food = db.query(FoodModel).filter(FoodModel.id == str(food_data.id)).first()
-            
+            single_food = (
+                db.query(FoodModel)
+                .options(
+                    selectinload(FoodModel.calories),
+                    selectinload(FoodModel.ingredients),
+                )
+                .filter(FoodModel.id == str(food_data.id))
+                .first()
+            )
+
             if not single_food:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="food not found"
                 )
-                
-            food_calories = db.query(CalorieModel).filter(CalorieModel.food_id == str(single_food.id)).first()
-            
-            print(food_calories)
-            
-            # Create calorie data if available
-            calorie_data = None
-            if food_calories:
-                calorie_data = CalorieRead(
-                    calorie_id=str(food_calories.id),  # Changed from id= to calorie_id=
-                    food_id=str(food_calories.food_id),
-                    total=food_calories.total,
-                    breakdown=food_calories.breakdown
-                )
-            
-            food = FoodRead(
-                    food_id=single_food.id,  # Changed from id= to food_id=
-                    image_url=single_food.image_url,
-                    name=single_food.name,
-                    reference_portion_grams=single_food.reference_portion_grams,
-                    macro_nutrient=single_food.macro_nutrient,
-                    meal_type=single_food.meal_type,
-                    calories=calorie_data,  # Changed from calorie_breakdown= to calories=
-                    allergens=single_food.allergens,
-                    dietary_tags=single_food.dietary_tags,
-                    suitable_for_conditions=single_food.suitable_for_conditions
-                )
-                
+
+            food = FoodRead.model_validate(single_food)
+
             return {
                 "status": "success",
                 "message": "Food details.",

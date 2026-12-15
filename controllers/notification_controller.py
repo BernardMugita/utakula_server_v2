@@ -1,17 +1,19 @@
 import json
-from fastapi import HTTPException, Header, logger, status
+import logging
+from fastapi import HTTPException, Header, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from models.meal_plan_model import MealPlanModel
 from models.user_model import UserModel
 from models.notification_model import NotificationModel
-from schemas.notification_schema import NotificationFor, NotificationSettings, NotificationHandlerResponse, NotificationsTestSchema, SendNotificationRequest
+from schemas.notification_schema import NotificationFor, NotificationSettings, NotificationHandlerResponse, SendNotificationRequest
 from controllers.helpers.notification_helpers import NotiticationHelpers
 from utils.helper_utils import HelperUtils
 from controllers.helpers.notification_scheduler import NotificationScheduler
 from datetime import datetime
 from firebase_admin import messaging
-from schemas.notification_schema import NotificationsTestSchema
+
+logger = logging.getLogger(__name__)
 
 notification_utils = NotiticationHelpers()
 utils = HelperUtils()
@@ -21,14 +23,15 @@ class NotificationController:
     def __init__(self) -> None:
         pass
     
-    def test_notification(self, testSchema: NotificationsTestSchema, db: Session):
-        user = db.query(UserModel).filter(UserModel.id == testSchema.user_id).first()
-    
+    def test_notification(self, db: Session, current_user: dict):
+        """Send a test push to the calling user's own registered device."""
+        user = db.query(UserModel).filter(
+            UserModel.id == current_user['user_id']
+        ).first()
+
         if not user or not user.device_token:
-            return {"error": "User or token not found"}
-        
-        print(user.device_token)
-        
+            return {"error": "No device is registered for this account"}
+
         message = messaging.Message(
             notification=messaging.Notification(
                 title="Test Notification",
@@ -36,17 +39,16 @@ class NotificationController:
             ),
             token=user.device_token
         )
-        
-        print(message)
-        
+
+        # No finally: db.close() here — the session belongs to the route's
+        # Depends, which closes it. Closing it early left the caller holding a
+        # dead session.
         try:
             response = messaging.send(message)
             return {"success": True, "response": response}
-        except Exception as e:
-            print(e)
-            return {"error": str(e)}
-        finally:
-            db.close()
+        except Exception:
+            logger.exception("Failed to send test notification")
+            return {"error": "Failed to send the test notification"}
             
     def send_meal_notification(
         self, 

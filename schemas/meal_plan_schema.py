@@ -1,4 +1,5 @@
 # schemas/meal_plan_schema.py
+from enum import Enum
 from typing import Dict, Optional, Union
 import uuid
 from pydantic import BaseModel, Field
@@ -12,6 +13,23 @@ class MacroBreakdown(BaseModel):
     fiber_g: float
 
 
+class PortionSwap(BaseModel):
+    """What this person eats instead, at the same energy as their share."""
+    food_id: str
+    name: str
+    image_url: Optional[str] = None
+    grams: float
+
+
+class MemberPortion(BaseModel):
+    """One person's share of a food in a family plan."""
+    member_id: str
+    name: str
+    grams: float
+    calories: float
+    swap: Optional[PortionSwap] = None
+
+
 class SelectedFood(BaseModel):
     """Food item as returned by _hydrate_meal_plan"""
     id: str
@@ -22,6 +40,8 @@ class SelectedFood(BaseModel):
     calories_per_100g: float
     total_calories: float
     macros: Optional[MacroBreakdown] = None
+    # Family plans only. Worked out by the server; anything sent is replaced.
+    member_portions: Optional[list[MemberPortion]] = None
 
 
 class Member(BaseModel):
@@ -48,11 +68,40 @@ class DayMealPlan(BaseModel):
 class MealPlanCreate(BaseModel):
     """Schema for creating a new meal plan"""
     meal_plan: list[DayMealPlan]
+    # A family plan: the caller's household, and the target the grams were
+    # built for (from /households/suggest_plan).
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = Field(default=None, ge=600, le=6000)
 
 
 class MealPlanUpdate(BaseModel):
     """Schema for updating an existing meal plan"""
     meal_plan: list[DayMealPlan]
+    # Absent, or the caller's own plan: their plan. Someone else's: a plan
+    # shared with the caller, which they may change only as an editor.
+    meal_plan_id: Optional[str] = None
+    # Turning the plan into the household's family plan, as on create.
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = Field(default=None, ge=600, le=6000)
+    # "PERSONAL" turns a family plan back into one person's.
+    plan_type: Optional[str] = None
+
+
+class PlanSource(str, Enum):
+    """Which generator builds the plan."""
+
+    LIBRARY = "LIBRARY"
+    PANTRY = "PANTRY"
+
+
+class ShoppingListEntry(BaseModel):
+    """One line of what to buy to finish a partially covered week."""
+
+    role: str
+    needed_grams: float
+    meals_affected: int
+    meals: list[str] = []
+    suggestions: list[str] = []
 
 
 class MealPlanPreferences(BaseModel):
@@ -63,6 +112,11 @@ class MealPlanPreferences(BaseModel):
     medical_conditions: Optional[list[str]] = Field(default=[], description="List of medical conditions")
     daily_calorie_target: Optional[int] = Field(None, description="Optional manual calorie target override.")
     use_calculated_tdee: bool = Field(default=True, description="If True, uses TDEE from user metrics.")
+    # Defaults to LIBRARY so existing clients keep the behaviour they have.
+    mode: PlanSource = Field(
+        default=PlanSource.LIBRARY,
+        description="LIBRARY builds from the whole food library; PANTRY builds from home stock.",
+    )
 
 
 # ── Read schemas (what the API sends back) ───────────────────────────────────
@@ -73,6 +127,9 @@ class MealPlanRead(BaseModel):
     user_id: str
     members: list
     meal_plan: list[DayMealPlan]
+    plan_type: str = "PERSONAL"
+    household_id: Optional[str] = None
+    family_reference_kcal: Optional[float] = None
 
     class Config:
         from_attributes = True
@@ -97,6 +154,32 @@ class SuggestedMealPlan(BaseModel):
     meal_plan: list[DayMealPlan] | list | str
     calculated_tdee: Optional[float] = None
     target_calories: Optional[float] = None
+
+    # Only meaningful for PANTRY mode. Library mode always covers the week, so
+    # these stay at their defaults rather than being absent — one response shape
+    # for both modes keeps the client from branching on presence.
+    source: PlanSource = PlanSource.LIBRARY
+    days_covered: int = 7
+    meals_covered: int = 21
+    meals_total: int = 21
+    fully_covered: bool = True
+    coverage_message: Optional[str] = None
+    shopping_list: list[ShoppingListEntry] = []
+
+
+class FoodFeedbackRequest(BaseModel):
+    """An explicit judgement about a suggested food."""
+
+    food_id: str
+    signal: str = Field(
+        default="disliked",
+        description="disliked | removed | swapped | kept",
+    )
+
+
+class FoodFeedbackResponse(BaseModel):
+    status: str
+    message: str
 
 
 class MealPlanGet(BaseModel):

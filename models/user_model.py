@@ -4,6 +4,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from passlib.context import CryptContext
 from models.models import Base
+from utils.otp_utils import is_otp_token
 from models.notification_model import NotificationModel
 from models.user_metrics_model import UserMetricsModel
 from models.meal_plan_model import MealPlanModel
@@ -35,6 +36,11 @@ class UserModel(Base):
     #google oauth fields
     google_oauth_id: Mapped[str] = mapped_column(String(100), nullable=True, unique=True)
     login_type: Mapped[LoginType] = mapped_column(String(20), nullable=False, default=LoginType.PASSWORD)
+    # The plan the dashboard shows: the user's own (null) or one shared with
+    # them. Not a foreign key — meal_plan already points at users, and a key
+    # back would make the two tables a cycle. Every read checks it through
+    # controllers.helpers.plan_choice, so a stale id falls back to their own.
+    active_meal_plan_id: Mapped[str] = mapped_column(String(36), nullable=True)
 
     # Relationships
     meal_plan = relationship("MealPlanModel", back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -65,6 +71,12 @@ class UserModel(Base):
 
     def verify_password(self, password: str) -> bool:
         """Verifies the provided password against the stored hash."""
+        if not self._password_hash:
+            # Google-only accounts have no password to verify against.
+            return False
+        if is_otp_token(self._password_hash):
+            # A pending reset code is not a password — never let one authenticate.
+            return False
         return pwd_context.verify(password, self._password_hash)
     
     def to_dict(self):

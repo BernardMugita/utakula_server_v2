@@ -3,8 +3,13 @@ Run this script once to create the initial PLUS and ELITE membership tiers.
 Usage: python scripts/seed_memberships.py
 """
 
-from sqlalchemy.orm import Session
-from connect import SessionLocal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sqlalchemy.orm import Session  # noqa: E402
+from connect import SessionLocal  # noqa: E402
 from models.membership_model import MembershipModel
 from utils.enums import MembershipType, BillingCycle
 
@@ -29,13 +34,16 @@ def seed_memberships():
                 "unlimited_meal_planning": True,
                 "wearable_sync": True,
                 "shared_meal_plans": True,
-                "max_shared_users": 3,
+                "max_shared_users": 1,
                 "custom_templates": 3,
                 "shuffle_mealplans": True,
                 "max_shuffles": 3,
                 "cultural_cuisines": ["Kenyan", "Ethiopian", "Ugandan"],
                 "no_ads": True,
-                "priority_support": False
+                "priority_support": False,
+                # Paid feature gates — see controllers/helpers/feature_access.py
+                "pantry": True,
+                "shopping_list": True,
             },
             is_active=True
         )
@@ -51,7 +59,7 @@ def seed_memberships():
                 "unlimited_meal_planning": True,
                 "wearable_sync": True,
                 "shared_meal_plans": True,
-                "max_shared_users": 5,
+                "max_shared_users": 6,
                 "custom_templates": "all",
                 "shuffle_mealplans": True,
                 "max_shuffles": 3,
@@ -61,7 +69,13 @@ def seed_memberships():
                 "macro_tracking": True,
                 "progress_photos": True,
                 "early_access": True,
-                "recipe_export": True
+                "recipe_export": True,
+                # Paid feature gates — see controllers/helpers/feature_access.py
+                "pantry": True,
+                "shopping_list": True,
+                "athlete_zero": True,
+                "preparation_instructions": True,
+                "family_meal_plans": True,
             },
             is_active=True
         )

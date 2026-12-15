@@ -14,11 +14,10 @@ from schemas.user_schema import (
 from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
-from datetime import datetime, timedelta
 from services.email_services import EmailService
-import jwt
-import random
-import os
+from utils.jwt_utils import create_access_token
+from utils.otp_utils import generate_otp, issue_otp_token, verify_otp_token
+from utils.rate_limit import reset_attempts
 from dotenv import load_dotenv
 import logging
 
@@ -26,11 +25,7 @@ from utils.helper_utils import HelperUtils
 
 load_dotenv()
 
-SECRET_KEY = os.getenv("ACCESS_SECRET")
-ALGORITHM = "HS256"
-
 # Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Configure the password hashing context
@@ -52,23 +47,21 @@ class AuthController:
         return pwd_context.verify(plain_password, hashed_password)
 
     def generate_jwt_token(self, user: SignedUser | dict) -> str:
-        """Generate a JWT token for the user."""
+        """Generate an access token for the user."""
         # Handle both SignedUser objects and dicts
         if isinstance(user, dict):
-            payload = {
+            claims = {
                 "user_id": user.get("id"),
                 "username": user.get("username"),
                 "role": user.get("role"),
-                "exp": datetime.utcnow() + timedelta(days=4)
             }
         else:
-            payload = {
+            claims = {
                 "user_id": user.id,
                 "username": user.username,
                 "role": user.role,
-                "exp": datetime.utcnow() + timedelta(days=4)
             }
-        return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+        return create_access_token(claims)
 
     def create_user_account(self, user_data: UserCreate, db: Session) -> UserRead:
         """Create a new user account with email/password."""
@@ -350,55 +343,80 @@ class AuthController:
             )
         
     def request_otp(self, db: Session, otp_data: OTPRequest) -> JSONResponse:
-        """Generate and return a one-time password (OTP) for the user."""
-        try: 
-            otp = str(random.randint(100000, 999999))
-        
+        """Email a single-use reset code to the account holder.
+
+        The code is delivered by email only. It is never returned to the caller,
+        and only a keyed digest of it is stored — see utils/otp_utils.
+        """
+        try:
             existing_user = db.query(UserModel).filter(UserModel.email == otp_data.email).first()
             if not existing_user:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="User not found"
                 )
-                
+
+            otp = generate_otp()
             send_email_request = email_service.send_OTP_via_SMTP(otp_data.email, otp)
 
             if send_email_request.get("status") != "success":
+                logger.error(
+                    "Failed to send OTP email: %s", send_email_request.get("message")
+                )
                 return JSONResponse(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     content=AuthResponse(
                         status="error",
                         message="Failed to send OTP email",
-                        payload=f"{send_email_request.get('message')}"
+                        payload=""
                     ).dict()
                 )
-            
-            existing_user._password_hash = otp
+
+            existing_user._password_hash = issue_otp_token(otp)
             db.commit()
-            db.refresh(existing_user)
 
             return JSONResponse(
                 status_code=status.HTTP_200_OK,
                 content=AuthResponse(
                     status="success",
-                    message="OTP generated successfully",
-                    payload=otp
+                    message="A reset code has been sent to the registered email address.",
+                    payload=""
                 ).dict()
             )
-            
-        except Exception as e:
+
+        except HTTPException:
+            raise
+        except Exception:
+            db.rollback()
+            logger.exception("Error generating OTP")
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content=AuthResponse(
                     status="error",
                     message="Error generating OTP",
-                    payload=str(e)
+                    payload=""
                 ).dict()
             )
 
     def reset_user_password(self, db: Session, reset_data: ResetPasswordRequest) -> JSONResponse:
         """Reset the user's password."""
         try:
+            # Bounds the guesses a single account can receive, which per-client
+            # limiting alone does not do: a six-digit code is only 10^6 wide, so
+            # a guesser spread across many addresses would otherwise have a real
+            # chance inside the code's ten-minute lifetime.
+            account_key = reset_data.email.strip().lower()
+            retry_after = reset_attempts.check(account_key)
+            if retry_after is not None:
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content=AuthResponse(
+                        status="error",
+                        message="Too many reset attempts",
+                        payload="Request a new code and try again later."
+                    ).dict()
+                )
+
             user = db.query(UserModel).filter(UserModel.email == reset_data.email).first()
             if not user:
                 return JSONResponse(
@@ -410,21 +428,23 @@ class AuthController:
                     ).dict()
                 )
 
-            if user._password_hash != reset_data.otp:
+            if not verify_otp_token(user._password_hash, reset_data.otp):
                 return JSONResponse(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     content=AuthResponse(
                         status="error",
                         message="Invalid OTP",
-                        payload="The provided OTP is incorrect."
+                        payload="The provided code is incorrect or has expired."
                     ).dict()
                 )
-            
-            # Hash the new password and update
-            hashed_password = self.hash_password(reset_data.new_password)
-            user._password_hash = hashed_password
+
+            # Consumes the code: the column goes back to holding a password hash.
+            user.set_password(reset_data.new_password)
             db.commit()
-            db.refresh(user)
+
+            # A completed reset clears the budget so the account is not locked
+            # out of a second, legitimate reset.
+            reset_attempts.reset(account_key)
             
             return JSONResponse(
                 status_code=status.HTTP_200_OK,

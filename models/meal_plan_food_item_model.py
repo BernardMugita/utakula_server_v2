@@ -29,6 +29,11 @@ class MealPlanFoodItemModel(Base):
     grams: Mapped[float] = mapped_column(nullable=False)
     servings: Mapped[float] = mapped_column(nullable=False)
 
+    # A family plan's per-person amounts: [{member_id, name, grams, calories}].
+    # Derived on the server from ``grams`` whenever the plan or the household
+    # changes; never trusted from a client.
+    member_portions: Mapped[list] = mapped_column(JSON, nullable=True)
+
     # Relationships
     meal = relationship("MealPlanMealModel", back_populates="food_items")
     food = relationship("FoodModel")

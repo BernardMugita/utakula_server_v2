@@ -1,13 +1,15 @@
-from fastapi import APIRouter, Body, Depends, Header
+from fastapi import APIRouter, Body, Depends, Request
 from sqlalchemy.orm import Session
 from connect import SessionLocal
 
 from controllers.payment_controller import PaymentController
 from schemas.payment_schema import (
-    InitiatePaymentRequest, InitiatePaymentResponse,
-    PaymentWebhookData, PaymentGet,
-    RetrievePaymentResponse
+    CheckoutRequest,
+    PaymentAttemptResponse,
+    PaymentGet,
+    RetrievePaymentResponse,
 )
+from utils.auth_dependency import get_current_user
 
 router = APIRouter()
 payment_controller = PaymentController()
@@ -19,58 +21,63 @@ def get_db_connection():
     finally:
         db.close()
 
-@router.post("/payments/initiate", response_model=InitiatePaymentResponse)
-async def initiate_payment(
-    payment_request: InitiatePaymentRequest,
+
+@router.post("/payments/checkout", response_model=PaymentAttemptResponse)
+async def checkout(
+    request: CheckoutRequest,
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
-    """
-    Initiate payment for subscription.
-    Returns checkout URL (Stripe) or payment reference (M-PESA).
-    """
-    return payment_controller.initiate_payment(payment_request, db, authorization)
+    """Pay for a tier with M-PESA. Puts a PIN prompt on the given phone.
 
-@router.post("/payments/webhook/mpesa")
-async def mpesa_webhook(
-    webhook_data: PaymentWebhookData,
-    db: Session = Depends(get_db_connection)
+    Poll /payments/status with the returned payment_id until it is completed
+    or failed.
+    """
+    return await payment_controller.checkout(request, db, current_user)
+
+
+@router.post("/payments/status", response_model=PaymentAttemptResponse)
+async def payment_status(
+    request: PaymentGet = Body(...),
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
 ):
-    """
-    M-PESA payment confirmation webhook.
-    Called by Safaricom when payment is processed.
-    
-    TODO: Add Daraja API signature verification for security.
-    """
-    return payment_controller.handle_payment_webhook(webhook_data, db)
+    """Where a checkout has got to. Checks with M-PESA if the callback is late."""
+    return await payment_controller.payment_status(request, db, current_user)
 
-@router.post("/payments/webhook/stripe")
-async def stripe_webhook(
-    webhook_data: PaymentWebhookData,
-    db: Session = Depends(get_db_connection)
+
+@router.post("/payments/mpesa/callback/{token}", include_in_schema=False)
+async def mpesa_callback(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db_connection),
 ):
-    """
-    Stripe payment confirmation webhook.
-    Called by Stripe when payment is processed.
-    
-    TODO: Add Stripe signature verification for security.
-    """
-    return payment_controller.handle_payment_webhook(webhook_data, db)
+    """Daraja's STK result. Unauthenticated by design — Safaricom calls it.
 
-@router.post("/payments/history/{user_id}", response_model=RetrievePaymentResponse)
+    The token in the path is MPESA_CALLBACK_TOKEN; see PaymentController for
+    why that plus an unexposed CheckoutRequestID is enough.
+    """
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    return payment_controller.mpesa_callback(token, body if isinstance(body, dict) else {}, db)
+
+
+@router.post("/payments/history", response_model=RetrievePaymentResponse)
 async def get_payment_history(
-    user_id: str,
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
-    """Get all payment history for a user"""
-    return payment_controller.get_user_payment_history(user_id, db, authorization)
+    """The caller's payments, newest first."""
+    return payment_controller.get_user_payment_history(db, current_user)
+
 
 @router.post("/payments/get_by_id", response_model=RetrievePaymentResponse)
 async def get_payment(
     payment_data: PaymentGet = Body(...),
     db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
+    current_user: dict = Depends(get_current_user),
 ):
     """Get specific payment details"""
-    return payment_controller.get_payment_by_id(payment_data, db, authorization)
+    return payment_controller.get_payment_by_id(payment_data, db, current_user)
