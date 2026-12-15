@@ -25,7 +25,7 @@ from models.food_ingredient_model import FoodIngredientModel
 from models.food_model import FoodModel, MealTypeEnum
 from models.models import Base
 from models.user_model import UserModel
-from routes import admin_routes, athlete_routes, auth_routes, food_routes, user_routes
+from routes import admin_routes, athlete_routes, auth_routes, calorie_routes, food_routes, user_routes
 from utils.enums import BlendOrderStatus
 from utils.jwt_utils import create_access_token
 from utils.request_context import RequestContextMiddleware
@@ -100,7 +100,7 @@ def client(db, sessions, monkeypatch):
 
     app = FastAPI()
     app.add_middleware(RequestContextMiddleware, on_identified=auth_events.touch)
-    for module in (admin_routes, athlete_routes, auth_routes, food_routes, user_routes):
+    for module in (admin_routes, athlete_routes, auth_routes, calorie_routes, food_routes, user_routes):
         app.include_router(module.router)
         app.dependency_overrides[module.get_db_connection] = new_session
     return TestClient(app)
@@ -189,6 +189,19 @@ def test_password_reset_is_recorded(client, db):
     assert client.post("/auth/reset_password", json={**body, "otp": "123456"}).status_code == 200
     assert [e.event for e in events(db)] == [
         "password_reset_requested", "password_reset_failed", "password_reset_completed"]
+
+
+def test_asking_for_a_reset_does_not_lock_the_account(client, db):
+    assert client.post("/auth/generate_otp", json={"email": "ann@x.ke"}).status_code == 200
+    assert login(client).status_code == 200
+    # The code is not itself a way in, and the password changes only with it.
+    assert login(client, password="123456").status_code == 401
+    body = {"email": "ann@x.ke", "new_password": "new", "otp": "123456"}
+    assert client.post("/auth/reset_password", json=body).status_code == 200
+    assert login(client).status_code == 401
+    assert login(client, password="new").status_code == 200
+    # And it works once.
+    assert client.post("/auth/reset_password", json={**body, "new_password": "x"}).status_code == 400
 
 
 def test_old_events_are_purged(db, monkeypatch):
@@ -350,6 +363,25 @@ def test_a_change_through_the_apps_older_route_is_logged(client, db):
     assert response.status_code == 200
     [row] = logged(db)
     assert row.changes == {"name": {"from": "Uji", "to": "Uji Mix"}, "image_url": {"from": None, "to": "u.png"}}
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/foods/edit_food", {"name": "X", "image_url": "x", "macro_nutrient": "Fat", "meal_type": "fruit"}),
+    ("/foods/delete_food", {}),
+    ("/calories/update_calorie_info", {"total": 1, "breakdown": {}}),
+])
+def test_only_admins_change_the_library(client, db, path, body):
+    id = "6f1c2f5e-0000-4000-8000-000000000002"
+    db.add(food(id, "Mukimo"))
+    db.commit()
+    db.get(FoodModel, id).calories.id = id
+    db.commit()
+    assert client.post(path, json={"id": id, **body}).status_code == 401
+    assert client.post(path, headers=auth(ANN), json={"id": id, **body}).status_code == 403
+    db.rollback()
+    kept = db.get(FoodModel, id, populate_existing=True)
+    assert (kept.name, kept.calories.total) == ("Mukimo", 100)
+    assert logged(db) == []
 
 
 def test_a_catalogue_change_is_logged_whoever_makes_it(db):

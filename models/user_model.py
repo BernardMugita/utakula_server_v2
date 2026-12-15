@@ -32,6 +32,9 @@ class UserModel(Base):
     role: Mapped[str] = mapped_column(String(50), nullable=False, default="user")
     email: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     _password_hash: Mapped[str] = mapped_column(String(100), name="password", nullable=True)
+    # A pending password reset (utils/otp_utils), separate from the password so
+    # that asking for a code changes nothing: anyone can ask for anyone's.
+    reset_code: Mapped[str] = mapped_column(String(100), nullable=True)
     device_token: Mapped[str] = mapped_column(String(255), nullable=True)
     
     #google oauth fields
@@ -89,7 +92,8 @@ class UserModel(Base):
             # Google-only accounts have no password to verify against.
             return False
         if is_otp_token(self._password_hash):
-            # A pending reset code is not a password — never let one authenticate.
+            # Reset codes used to be kept here; an account left with one has no
+            # password until it is reset.
             return False
         return pwd_context.verify(password, self._password_hash)
     

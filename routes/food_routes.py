@@ -9,6 +9,7 @@ from schemas.food_schema import (
     FoodCreate, FoodDelete, FoodGet, FoodRead, FoodUpdate, RetrieveFoodResponse, 
     UpdateFoodResponse, DeleteFoodResponse, CreateFoodResponse, CreateBulkFoodResponse
 )
+from utils.auth_dependency import require_admin
 
 router = APIRouter()
 food_controller = FoodController()
@@ -45,10 +46,12 @@ async def get_foods(db: Session = Depends(get_db_connection), authorization: str
 async def get_food(db: Session = Depends(get_db_connection), food_data: FoodGet = Body(...), authorization: str = Header(...)):
     return food_controller.get_food_by_id(db, food_data, authorization)
 
-@router.post("/foods/edit_food", response_model=UpdateFoodResponse) 
+# The library is everyone's, so only an admin changes it. Checked here rather than
+# in the controller, whose catch-all would turn the refusal into a 500.
+@router.post("/foods/edit_food", response_model=UpdateFoodResponse, dependencies=[Depends(require_admin)])
 async def edit_food(food_data: FoodUpdate, db: Session = Depends(get_db_connection), authorization: str = Header(...)):
     return food_controller.edit_food_details(db, authorization, food_data)
 
-@router.post("/foods/delete_food", response_model=DeleteFoodResponse)  
+@router.post("/foods/delete_food", response_model=DeleteFoodResponse, dependencies=[Depends(require_admin)])
 async def delete_food(db: Session = Depends(get_db_connection), food_data: FoodDelete = Body(...), authorization: str = Header(...)):
     return food_controller.delete_food_details(db, food_data, authorization)

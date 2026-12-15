@@ -1,19 +1,14 @@
-"""Single-use reset codes stored in the ``users.password`` column.
+"""Single-use reset codes, stored in ``users.reset_code``.
 
-The reset flow has no columns of its own yet, because no migration tooling is
-committed to the repository, so a reset code has to share the column that holds
-the bcrypt password hash. Encoding it behind an explicit ``otp$`` sentinel keeps
-the two kinds of value distinguishable, which buys three things:
+The stored value is ``otp$version$expiry$digest``:
 
-* ``UserModel.verify_password`` can refuse to treat a pending reset code as a
-  password, so a code can never be used to log in;
-* the code is stored as a keyed digest, so reading the database does not reveal
-  it;
+* the code is kept as a keyed digest, so reading the database does not reveal it;
 * the expiry travels inside the value, so a stale code stops working without a
   scheduled job to clear it.
 
-Once Alembic is wired up, move this to dedicated ``otp_hash`` and
-``otp_expires_at`` columns and drop the sentinel encoding.
+Codes once shared the ``users.password`` column, which meant that asking for one
+erased the password. ``UserModel.verify_password`` still refuses a value with the
+``otp$`` prefix, for accounts left that way.
 """
 
 import hashlib

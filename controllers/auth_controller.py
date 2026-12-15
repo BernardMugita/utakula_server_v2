@@ -388,7 +388,8 @@ class AuthController:
                     ).dict()
                 )
 
-            existing_user._password_hash = issue_otp_token(otp)
+            # The password keeps working until the reset is completed.
+            existing_user.reset_code = issue_otp_token(otp)
             db.commit()
             auth_events.record(db, AuthEvent.RESET_REQUESTED, existing_user.id)
 
@@ -445,7 +446,7 @@ class AuthController:
                     ).dict()
                 )
 
-            if not verify_otp_token(user._password_hash, reset_data.otp):
+            if not verify_otp_token(user.reset_code, reset_data.otp):
                 auth_events.record(db, AuthEvent.RESET_FAILED, user.id, reason="invalid_code")
                 return JSONResponse(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -456,8 +457,8 @@ class AuthController:
                     ).dict()
                 )
 
-            # Consumes the code: the column goes back to holding a password hash.
             user.set_password(reset_data.new_password)
+            user.reset_code = None  # a code works once
             db.commit()
             auth_events.record(db, AuthEvent.RESET_COMPLETED, user.id)
 
