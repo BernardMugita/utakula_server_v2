@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import HTTPException, status
 
-from utils import request_context
+from utils import current_role, request_context
 
 ALGORITHM = "HS256"
 DEFAULT_TTL = timedelta(days=4)
@@ -33,8 +33,9 @@ def create_access_token(claims: dict, ttl: timedelta = DEFAULT_TTL) -> str:
 def decode_access_token(token: str) -> dict:
     """Verify a token's signature and expiry and return its claims.
 
-    Also notes the caller on the current request, for the audit log and the
-    record of who was active.
+    An admin's role is checked against the database, so removing someone takes
+    effect at once (utils.current_role). Also notes the caller on the current
+    request, for the audit log and the record of who was active.
     """
     try:
         claims = jwt.decode(token, _secret(), algorithms=[ALGORITHM])
@@ -48,5 +49,6 @@ def decode_access_token(token: str) -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token"
         )
+    claims = current_role.confirm(claims)
     request_context.identify(claims)
     return claims

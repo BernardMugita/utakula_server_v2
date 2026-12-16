@@ -50,6 +50,7 @@ from models.alert_model import AlertModel  # noqa: E402,F401
 from models.meal_plan_share_model import MealPlanShareModel  # noqa: E402,F401
 from models.household_model import HouseholdModel, HouseholdMemberModel  # noqa: E402,F401
 from models.auth_event_model import AuthEventModel  # noqa: E402,F401
+from models.user_activity_day_model import UserActivityDayModel  # noqa: E402,F401
 from models.audit_log_model import AuditLogModel  # noqa: E402,F401
 from models.costing_model import CostingSettingModel, CostItemModel, IngredientCostModel  # noqa: E402,F401
 

@@ -8,13 +8,16 @@ import logging
 import os
 import threading
 import time
-from datetime import datetime, timedelta
-from typing import Dict, Optional
+from datetime import date, datetime, timedelta
+from typing import Dict, Optional, Tuple
 
 from sqlalchemy import delete, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from controllers.helpers.blend_delivery import to_local
 from models.auth_event_model import AuthEventModel
+from models.user_activity_day_model import UserActivityDayModel
 from models.user_model import UserModel
 from utils import request_context
 
@@ -39,7 +42,8 @@ GOOGLE = "google"
 ACTIVITY_INTERVAL_SECONDS = 300
 DEFAULT_RETENTION_DAYS = 90
 
-_last_touch: Dict[str, float] = {}
+# Each person's last write, and the day it counted towards.
+_last_touch: Dict[str, Tuple[float, date]] = {}
 _touch_lock = threading.Lock()
 
 
@@ -60,6 +64,7 @@ def record(db: Session, event: str, user_id: Optional[str] = None, method: Optio
         if event == AuthEvent.LOGIN:
             now = datetime.utcnow()
             _stamp(db, user_id, last_login_at=now, last_active_at=now)
+            _count_day(db, user_id, now)
         db.commit()
     except Exception:
         db.rollback()
@@ -75,20 +80,44 @@ def _stamp(db: Session, user_id: str, **values) -> None:
     )
 
 
+def _count_day(db: Session, user_id: str, now: datetime) -> None:
+    """Mark today as a day this person was active."""
+    day = to_local(now).date()
+    seen = (
+        update(UserActivityDayModel)
+        .where(UserActivityDayModel.user_id == user_id, UserActivityDayModel.day == day)
+        .values(last_active_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if db.execute(seen).rowcount:
+        return
+    try:
+        with db.begin_nested():
+            db.add(UserActivityDayModel(user_id=user_id, day=day, first_active_at=now, last_active_at=now))
+    except IntegrityError:
+        # Another request got there first, which is just as good.
+        logger.debug("Activity for %s on %s was already counted", user_id, day)
+
+
 def touch(user_id: str) -> None:
     """Note that this person is using the app now."""
     now = time.monotonic()
+    at = datetime.utcnow()
+    today = to_local(at).date()
     with _touch_lock:
         last = _last_touch.get(user_id)
-        if last is not None and now - last < ACTIVITY_INTERVAL_SECONDS:
+        # A new day is written straight away, or a few minutes' use just after
+        # midnight would be lost.
+        if last is not None and last[1] == today and now - last[0] < ACTIVITY_INTERVAL_SECONDS:
             return
-        _last_touch[user_id] = now
+        _last_touch[user_id] = (now, today)
 
     from connect import SessionLocal
 
     db = SessionLocal()
     try:
-        _stamp(db, user_id, last_active_at=datetime.utcnow())
+        _stamp(db, user_id, last_active_at=at)
+        _count_day(db, user_id, at)
         db.commit()
     except Exception:
         db.rollback()

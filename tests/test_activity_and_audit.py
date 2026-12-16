@@ -24,7 +24,8 @@ from models.costing_model import CostItemModel
 from models.food_ingredient_model import FoodIngredientModel
 from models.food_model import FoodModel, MealTypeEnum
 from models.models import Base
-from models.user_model import UserModel
+from models.user_activity_day_model import UserActivityDayModel
+from models.user_model import UserModel, pwd_context
 from routes import admin_routes, athlete_routes, auth_routes, calorie_routes, food_routes, user_routes
 from utils.enums import BlendOrderStatus
 from utils.jwt_utils import create_access_token
@@ -33,6 +34,8 @@ from utils.request_context import RequestContextMiddleware
 ADMIN = {"user_id": "u-admin", "username": "boss", "role": "admin"}
 ANN = {"user_id": "u-ann", "username": "ann", "role": "user"}
 AGENT = "UtakulaTest/1.0"
+# Hashed once: bcrypt is slow on purpose, and every test makes these accounts.
+SECRET1, SECRET2 = pwd_context.hash("secret1"), pwd_context.hash("secret2")
 
 
 def auth(claims=ADMIN):
@@ -63,8 +66,8 @@ def sessions():
 def db(sessions):
     session = sessions()
     session.add_all([
-        UserModel(id="u-admin", username="boss", email="boss@x.ke", password="secret1", role="admin"),
-        UserModel(id="u-ann", username="ann", email="ann@x.ke", password="secret2"),
+        UserModel(id="u-admin", username="boss", email="boss@x.ke", _password_hash=SECRET1, role="admin"),
+        UserModel(id="u-ann", username="ann", email="ann@x.ke", _password_hash=SECRET2),
         UserModel(id="u-old", username="old", email="old@x.ke"),
         food("oats", "Oats"), food("milk", "Milk"), food("chia", "Chia"),
         food("nguvu", "Nguvu", role="blend", kit_price=Decimal("400"), reference_portion_grams=300),
@@ -80,7 +83,7 @@ def db(sessions):
 
 
 @pytest.fixture
-def client(db, sessions, monkeypatch):
+def client(db, sessions, monkeypatch, real_role_check):
     monkeypatch.setattr(connect, "SessionLocal", sessions)
     monkeypatch.setattr(auth_module.email_service, "send_welcome_email", lambda *a: None)
     monkeypatch.setattr(auth_module.email_service, "send_OTP_via_SMTP", lambda *a: {"status": "success"})
@@ -245,6 +248,106 @@ def test_users_list_has_dates_and_sorts_by_them(client, db):
     assert rows[0]["last_login_at"] == "2026-12-02T09:00:00Z"
     assert rows[2]["created_at"] is None and rows[2]["last_login_at"] is None
     assert client.get("/admin/users?sort=password", headers=auth()).status_code == 422
+
+
+def days(db, user_id="u-ann"):
+    db.rollback()
+    return db.scalars(select(UserActivityDayModel).filter_by(user_id=user_id)
+                      .order_by(UserActivityDayModel.day)).all()
+
+
+class _Clock(datetime):
+    now_utc = datetime(2026, 12, 15, 20, 58)  # 23:58 in Nairobi
+
+    @classmethod
+    def utcnow(cls):
+        return cls.now_utc
+
+
+def test_each_day_of_use_is_counted_once_by_the_nairobi_day(client, db, monkeypatch):
+    monkeypatch.setattr(auth_events, "datetime", _Clock)
+    monkeypatch.setattr(_Clock, "now_utc", datetime(2026, 12, 15, 20, 58))
+    auth_events.touch("u-ann")
+    auth_events.touch("u-ann")
+    # Three minutes on it is tomorrow there, though not yet by UTC, and still
+    # inside the interval between writes.
+    monkeypatch.setattr(_Clock, "now_utc", datetime(2026, 12, 15, 21, 1))
+    auth_events.touch("u-ann")
+    assert [str(d.day) for d in days(db)] == ["2026-12-15", "2026-12-16"]
+
+
+def test_later_use_moves_only_the_end_of_the_day(client, db, monkeypatch):
+    monkeypatch.setattr(auth_events, "datetime", _Clock)
+    for hour in (6, 9):
+        monkeypatch.setattr(_Clock, "now_utc", datetime(2026, 12, 15, hour))
+        auth_events._last_touch.clear()
+        auth_events.touch("u-ann")
+    [day] = days(db)
+    assert (day.first_active_at.hour, day.last_active_at.hour) == (6, 9)
+
+
+def test_signing_in_counts_as_a_day_of_use(client, db):
+    login(client)
+    login(client)
+    assert len(days(db)) == 1
+    assert [e.event for e in events(db)] == ["login", "login"]
+
+
+def test_a_day_already_counted_by_another_request_is_no_error(db, monkeypatch):
+    now = datetime.utcnow()
+    auth_events._count_day(db, "u-ann", now)
+    db.commit()
+
+    class Missed:
+        rowcount = 0
+
+    real = db.execute
+    # As if the row arrived between looking for it and adding it.
+    monkeypatch.setattr(db, "execute", lambda *a, **k: Missed())
+    db.expunge_all()
+    auth_events._count_day(db, "u-ann", now)
+    monkeypatch.setattr(db, "execute", real)
+    db.commit()
+    assert len(days(db)) == 1
+
+
+# ── removed admins ──
+
+def test_a_removed_admin_is_out_at_once(client, db):
+    ann = auth({**ANN, "role": "admin"})
+    client.patch("/admin/users/u-ann/role", headers=auth(), json={"role": "admin"})
+    assert client.get("/admin/me", headers=ann).status_code == 200
+    client.patch("/admin/users/u-ann/role", headers=auth(), json={"role": "user"})
+
+    # The same token, on the admin site, the app's admin routes, and the older
+    # ones that read the header themselves.
+    assert client.get("/admin/me", headers=ann).status_code == 403
+    assert client.post("/athlete/admin/orders/queue", headers=ann).status_code == 403
+    food_id = "6f1c2f5e-0000-4000-8000-000000000003"
+    foods = [{"image_url": "x.png", "name": "Sneaky", "macro_nutrient": "Fat", "meal_type": "fruit",
+              "reference_portion_grams": 100,
+              "calories": {"id": food_id, "food_id": food_id, "total": 1, "breakdown": {}}}]
+    assert client.post("/foods/bulk_add", headers=ann, json=foods).status_code == 403
+    # Refused as someone who isn't an admin, not signed out: 403 throughout.
+
+
+def test_a_deleted_admins_token_is_refused(client):
+    ghost = auth({"user_id": "u-gone", "username": "gone", "role": "admin"})
+    assert client.get("/admin/me", headers=ghost).status_code == 401
+
+
+def test_an_admin_is_refused_when_the_role_cannot_be_checked(client, monkeypatch):
+    def down():
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(connect, "SessionLocal", down)
+    assert client.get("/admin/me", headers=auth()).status_code == 503
+
+
+def test_ordinary_users_cost_no_lookup(monkeypatch):
+    from utils import current_role
+    monkeypatch.setattr(current_role, "stored_role", lambda user_id: pytest.fail("looked up"))
+    assert current_role.confirm(dict(ANN)) == ANN
 
 
 # ── audit log ──

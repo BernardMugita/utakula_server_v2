@@ -8,6 +8,8 @@ import os
 import sys
 import types
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # The token and OTP helpers refuse to run without a signing secret. Set a fixed
@@ -50,3 +52,22 @@ def _stub_firebase() -> None:
 
 
 _stub_firebase()
+
+
+@pytest.fixture
+def real_role_check():
+    """Ask for this to have admins checked against the test's own database."""
+
+
+@pytest.fixture(autouse=True)
+def _trust_token_roles(request, monkeypatch):
+    """Take an admin token at its word.
+
+    The real check opens its own session through connect, which in most tests
+    is not the database the test filled.
+    """
+    if "real_role_check" in request.fixturenames:
+        return
+    from utils import current_role
+
+    monkeypatch.setattr(current_role, "stored_role", lambda user_id: "admin")

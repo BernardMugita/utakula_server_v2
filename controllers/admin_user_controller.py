@@ -251,7 +251,8 @@ class AdminUserController:
             raise HTTPException(status.HTTP_409_CONFLICT, "You cannot remove your own admin role")
         user.role = request.role
         db.commit()
-        # The new role takes effect at their next sign-in, when a token is issued.
+        # Removing an admin takes effect on their next request. A new admin has to
+        # sign in again, for a token that says so.
         return self._rows(db, [user])[0]
 
     def stats(self, db: Session) -> UserStats:

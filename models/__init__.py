@@ -39,6 +39,7 @@ from .notification_model import NotificationModel
 from .pantry_item_model import PantryItemModel
 from .payment_history_model import PaymentHistoryModel
 from .subscription_model import SubscriptionModel
+from .user_activity_day_model import UserActivityDayModel
 from .user_metrics_model import UserMetricsModel
 from .user_model import UserModel
 
@@ -69,6 +70,7 @@ __all__ = [
     "PaymentHistoryModel",
     "AiUsageModel",
     "SubscriptionModel",
+    "UserActivityDayModel",
     "UserMetricsModel",
     "UserModel",
 ]
