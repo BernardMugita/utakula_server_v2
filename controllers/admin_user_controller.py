@@ -5,6 +5,7 @@ known for accounts made since they began to be recorded.
 """
 
 from collections import Counter
+from datetime import datetime
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException, status
@@ -33,6 +34,7 @@ from schemas.admin_schema import (
     FeedbackCounts,
     FoodSignal,
     RoleRequest,
+    SuspensionRequest,
     UserStats,
 )
 
@@ -111,6 +113,8 @@ class AdminUserController:
                 updated_at=user.updated_at,
                 last_login_at=user.last_login_at,
                 last_active_at=user.last_active_at,
+                suspended_at=user.suspended_at,
+                suspended_reason=user.suspended_reason,
             ))
         return rows
 
@@ -253,6 +257,27 @@ class AdminUserController:
         db.commit()
         # Removing an admin takes effect on their next request. A new admin has to
         # sign in again, for a token that says so.
+        return self._rows(db, [user])[0]
+
+    def suspend(self, db: Session, user_id: str, request: SuspensionRequest, current_user: dict) -> AdminUserRow:
+        """Shut an account out, or correct the reason it is. Takes effect on its next request."""
+        user = db.get(UserModel, user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        if user.id == current_user.get("user_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You cannot suspend your own account")
+        if user.suspended_at is None:
+            user.suspended_at = datetime.utcnow()
+        user.suspended_reason = request.reason
+        db.commit()
+        return self._rows(db, [user])[0]
+
+    def restore(self, db: Session, user_id: str) -> AdminUserRow:
+        user = db.get(UserModel, user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        user.suspended_at = user.suspended_reason = None
+        db.commit()
         return self._rows(db, [user])[0]
 
     def stats(self, db: Session) -> UserStats:

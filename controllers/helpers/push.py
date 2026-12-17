@@ -29,6 +29,9 @@ def send_push(
         if user is None or not user.device_token:
             logger.info("No device for user %s; push '%s' not sent", user_id, title)
             return False
+        if user.suspended_at is not None:
+            logger.info("User %s is suspended; push '%s' not sent", user_id, title)
+            return False
 
         messaging.send(messaging.Message(
             notification=messaging.Notification(title=title, body=body),

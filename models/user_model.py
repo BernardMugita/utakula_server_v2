@@ -59,6 +59,11 @@ class UserModel(Base):
     # minutes; see controllers.helpers.auth_events.
     last_active_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
 
+    # Set while an admin has the account shut out (utils.current_role). The
+    # reason is for admins; the person is only told to contact support.
+    suspended_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    suspended_reason: Mapped[str] = mapped_column(String(255), nullable=True)
+
     # Relationships
     meal_plan = relationship("MealPlanModel", back_populates="user", uselist=False, cascade="all, delete-orphan")
     notifications = relationship("NotificationModel", back_populates="user", uselist=False, cascade="all, delete-orphan")

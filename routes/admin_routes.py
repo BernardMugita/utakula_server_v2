@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from connect import SessionLocal
 from controllers.admin_activity_controller import AdminActivityController, AuditFilters
+from controllers.admin_ai_controller import AdminAiController
 from controllers.admin_blend_controller import AdminBlendController
 from controllers.admin_costing_controller import AdminCostingController
 from controllers.admin_food_controller import AdminFoodController
@@ -25,6 +26,7 @@ from schemas.admin_schema import (
     AdminFoodDetail,
     AdminUserDetail,
     AdminUserRow,
+    AiUsageSummary,
     AuditPage,
     AuthEventPage,
     BlendCosting,
@@ -46,6 +48,7 @@ from schemas.admin_schema import (
     RevenueSummary,
     RoleRequest,
     SubscriptionRow,
+    SuspensionRequest,
     UserStats,
 )
 from schemas.blend_order_schema import AdminHolidayRequest
@@ -59,6 +62,7 @@ orders = AdminOrderController()
 revenue = AdminRevenueController()
 costing = AdminCostingController()
 activity = AdminActivityController()
+ai = AdminAiController()
 
 
 def get_db_connection():
@@ -137,6 +141,25 @@ def get_user(user_id: str, db: Session = Depends(get_db_connection)):
 def set_role(user_id: str, request: RoleRequest, db: Session = Depends(get_db_connection),
              current_user: dict = Depends(require_admin)):
     return users.set_role(db, user_id, request, current_user)
+
+
+@router.put("/users/{user_id}/suspension", response_model=AdminUserRow)
+def suspend_user(user_id: str, request: SuspensionRequest, db: Session = Depends(get_db_connection),
+                 current_user: dict = Depends(require_admin)):
+    return users.suspend(db, user_id, request, current_user)
+
+
+@router.delete("/users/{user_id}/suspension", response_model=AdminUserRow)
+def restore_user(user_id: str, db: Session = Depends(get_db_connection)):
+    return users.restore(db, user_id)
+
+
+# ── AI usage ──
+
+@router.get("/ai-usage", response_model=AiUsageSummary)
+def ai_usage(days: int = Query(default=30, ge=1, le=90), db: Session = Depends(get_db_connection)):
+    """The last ``days`` days in Nairobi, today included."""
+    return ai.summary(db, days)
 
 
 # ── Sign-ins and the audit log ──

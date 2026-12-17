@@ -6,11 +6,11 @@ always sent. The admin site is a new client, so it gets plain resources and
 validation strict enough that a typo cannot reach the meal planner.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Annotated, Dict, List, Literal, Optional
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
 
 from controllers.helpers.food_roles import FoodRole
 from models.food_model import MealTypeEnum
@@ -213,6 +213,8 @@ class AdminUserRow(BaseModel):
     updated_at: Optional[UtcDatetime]
     last_login_at: Optional[UtcDatetime]
     last_active_at: Optional[UtcDatetime]
+    suspended_at: Optional[UtcDatetime]
+    suspended_reason: Optional[str]
 
 
 class AdminUserDetail(AdminUserRow):
@@ -228,6 +230,11 @@ class AdminUserDetail(AdminUserRow):
 
 class RoleRequest(BaseModel):
     role: Literal["user", "admin"]
+
+
+class SuspensionRequest(BaseModel):
+    # For the other admins; the person is not shown it.
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)]
 
 
 # ── Activity & audit ─────────────────────────────────────────────────────────
@@ -268,6 +275,45 @@ class AuditRow(BaseModel):
 class AuditPage(BaseModel):
     total: int
     items: List[AuditRow]
+
+
+# ── AI usage ─────────────────────────────────────────────────────────────────
+
+class AiTotals(BaseModel):
+    turns: int = 0  # messages sent to the assistant
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    requests: int = 0  # calls to the conversation model
+    recipes: int = 0  # calls to the recipe model
+    actions: int = 0
+    failed: int = 0
+
+
+class AiUsageDay(AiTotals):
+    day: date
+    users: int = 0
+
+
+class AiUsageModelRow(AiTotals):
+    model: str
+    name: str
+
+
+class AiUsageUser(AiTotals):
+    user_id: str
+    username: str
+    last_used_at: UtcDatetime
+
+
+class AiUsageSummary(BaseModel):
+    days: int
+    totals: AiTotals
+    users: int
+    # The first message ever recorded; days before it are unknown, not quiet.
+    recorded_since: Optional[UtcDatetime]
+    by_day: List[AiUsageDay]
+    by_model: List[AiUsageModelRow]
+    top_users: List[AiUsageUser]
 
 
 class CountItem(BaseModel):

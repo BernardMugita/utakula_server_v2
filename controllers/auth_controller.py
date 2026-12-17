@@ -17,6 +17,7 @@ from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 from services.email_services import EmailService
+from utils.current_role import SUSPENDED_MESSAGE
 from utils.jwt_utils import create_access_token
 from utils.otp_utils import generate_otp, issue_otp_token, verify_otp_token
 from utils.rate_limit import reset_attempts
@@ -64,6 +65,17 @@ class AuthController:
                 "role": user.role,
             }
         return create_access_token(claims)
+
+    @staticmethod
+    def _suspended() -> JSONResponse:
+        """The reply to someone who proved who they are but is shut out."""
+        # Twice, because the app shows the message and the websites the payload.
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content=AuthResponse(
+                status="error", message=SUSPENDED_MESSAGE, payload=SUSPENDED_MESSAGE
+            ).dict()
+        )
 
     def create_user_account(self, user_data: UserCreate, db: Session) -> UserRead:
         """Create a new user account with email/password."""
@@ -159,6 +171,11 @@ class AuthController:
                     ).dict()
                 )
             
+            # Only after the password, so a stranger cannot learn who is suspended
+            if existing_user.suspended_at is not None:
+                auth_events.record(db, AuthEvent.LOGIN_FAILED, existing_user.id, PASSWORD, "suspended")
+                return self._suspended()
+
             # Generate JWT token for the user
             token = self.generate_jwt_token(
                 SignedUser(
@@ -260,6 +277,11 @@ class AuthController:
             
             if existing_google_user:
                 logger.info(f"Existing Google user found: {existing_google_user.email}")
+                if existing_google_user.suspended_at is not None:
+                    auth_events.record(
+                        db, AuthEvent.LOGIN_FAILED, existing_google_user.id, GOOGLE, "suspended"
+                    )
+                    return self._suspended()
                 token = self.generate_jwt_token(existing_google_user.to_dict())
                 auth_events.record(db, AuthEvent.LOGIN, existing_google_user.id, GOOGLE)
                 return JSONResponse(
@@ -293,6 +315,11 @@ class AuthController:
                             payload="duplicate_google_link"
                         ).dict()
                     )
+                elif existing_email_user.suspended_at is not None:
+                    auth_events.record(
+                        db, AuthEvent.LOGIN_FAILED, existing_email_user.id, GOOGLE, "suspended"
+                    )
+                    return self._suspended()
                 else:
                     # Link Google account to existing email user
                     existing_email_user.google_oauth_id = user_data["sub"]

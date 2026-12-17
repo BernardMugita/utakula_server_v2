@@ -33,8 +33,8 @@ def create_access_token(claims: dict, ttl: timedelta = DEFAULT_TTL) -> str:
 def decode_access_token(token: str) -> dict:
     """Verify a token's signature and expiry and return its claims.
 
-    An admin's role is checked against the database, so removing someone takes
-    effect at once (utils.current_role). Also notes the caller on the current
+    The account is checked against the database, so suspending someone or
+    removing an admin takes effect at once (utils.current_role). Also notes the caller on the current
     request, for the audit log and the record of who was active.
     """
     try:

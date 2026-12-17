@@ -60,8 +60,8 @@ _TRACKED = {
 # Customers place and pay for their own orders and edit their own accounts.
 # Those are not administration, so only an admin's updates count.
 _ADMIN_UPDATES_ONLY = (BlendOrderModel, UserModel)
-# On a user only the role is of interest; the rest is personal.
-_ONLY_FIELDS = {UserModel: {"role"}}
+# On a user only what an admin decides is of interest; the rest is personal.
+_ONLY_FIELDS = {UserModel: {"role", "suspended_at", "suspended_reason"}}
 _IGNORED = {"id", "created_at", "updated_at"}
 
 _PENDING = "audit_pending"
@@ -335,6 +335,13 @@ def forget_user(db: Session, user_id: str) -> None:
 
     Does not commit: it belongs to the transaction that deletes the account.
     """
+    # Why they were once suspended is about them too; that they were, stays.
+    for row in db.scalars(
+        select(AuditLogModel).where(AuditLogModel.entity_type == "user", AuditLogModel.entity_id == user_id)
+    ):
+        if "suspended_reason" in row.changes:
+            row.changes = {k: v for k, v in row.changes.items() if k != "suspended_reason"}
+    db.flush()
     options = {"synchronize_session": False}
     db.execute(
         update(AuditLogModel).where(AuditLogModel.actor_id == user_id)

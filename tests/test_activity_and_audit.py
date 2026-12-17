@@ -344,10 +344,144 @@ def test_an_admin_is_refused_when_the_role_cannot_be_checked(client, monkeypatch
     assert client.get("/admin/me", headers=auth()).status_code == 503
 
 
-def test_ordinary_users_cost_no_lookup(monkeypatch):
-    from utils import current_role
-    monkeypatch.setattr(current_role, "stored_role", lambda user_id: pytest.fail("looked up"))
-    assert current_role.confirm(dict(ANN)) == ANN
+def test_a_new_admin_signs_in_again_for_it(client):
+    client.patch("/admin/users/u-ann/role", headers=auth(), json={"role": "admin"})
+    assert client.get("/admin/me", headers=auth(ANN)).status_code == 403
+
+
+# ── suspension ──
+
+SUSPENDED = "This account is suspended. Please contact support."
+
+
+def suspend(client, user_id="u-ann", reason="Chargeback fraud"):
+    return client.put(f"/admin/users/{user_id}/suspension", headers=auth(), json={"reason": reason})
+
+
+def restore(client, user_id="u-ann"):
+    return client.delete(f"/admin/users/{user_id}/suspension", headers=auth())
+
+
+def test_a_suspended_account_is_out_at_once_and_back_when_restored(client, db):
+    assert client.post("/athlete/profile/get", headers=auth(ANN)).status_code != 401
+    row = suspend(client).json()
+    assert row["suspended_at"].endswith("Z") and row["suspended_reason"] == "Chargeback fraud"
+
+    reply = client.post("/athlete/profile/get", headers=auth(ANN))
+    assert (reply.status_code, reply.json()["detail"]) == (401, SUSPENDED)
+    # The older routes read the header themselves, and are closed too.
+    db.get(UserModel, "u-ann").last_active_at = None
+    db.commit()
+    auth_events._last_touch.clear()
+    assert client.post("/foods/get_all_foods", headers=auth(ANN)).status_code >= 400
+    # Being turned away is not using the app.
+    db.rollback()
+    assert db.get(UserModel, "u-ann", populate_existing=True).last_active_at is None
+
+    row = restore(client).json()
+    assert (row["suspended_at"], row["suspended_reason"]) == (None, None)
+    assert client.post("/athlete/profile/get", headers=auth(ANN)).status_code != 401
+
+
+def test_a_suspended_account_cannot_sign_in(client, db):
+    suspend(client)
+    # A stranger guessing passwords learns nothing.
+    assert login(client, password="nope").status_code == 401
+    reply = login(client)
+    assert reply.status_code == 403
+    # The app shows one, the websites the other.
+    assert reply.json()["message"] == reply.json()["payload"] == SUSPENDED
+    assert "fraud" not in reply.text
+    assert [e.reason for e in events(db)] == ["wrong_password", "suspended"]
+    restore(client)
+    assert login(client).status_code == 200
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_a_suspended_account_cannot_come_in_through_google(client, db, monkeypatch, linked):
+    if linked:
+        db.get(UserModel, "u-ann").google_oauth_id = "g9"
+        db.commit()
+    suspend(client)
+    claims = {"sub": "g9", "email": "ann@x.ke", "name": "ann"}
+    monkeypatch.setattr(auth_module.helpers, "decode_google_jwt", lambda token: {"status": "success", "data": claims})
+    reply = client.post("/auth/google_oauth_login", json={"token": "t"})
+    assert (reply.status_code, reply.json()["payload"]) == (403, SUSPENDED)
+    db.rollback()
+    ann = db.get(UserModel, "u-ann", populate_existing=True)
+    assert ann.google_oauth_id == ("g9" if linked else None)
+    assert [(e.event, e.reason) for e in events(db)] == [("login_failed", "suspended")]
+
+
+def test_resetting_the_password_does_not_lift_a_suspension(client):
+    suspend(client)
+    client.post("/auth/generate_otp", json={"email": "ann@x.ke"})
+    client.post("/auth/reset_password", json={"email": "ann@x.ke", "new_password": "new", "otp": "123456"})
+    assert login(client, password="new").status_code == 403
+
+
+def test_suspending_needs_a_reason_and_someone_else(client):
+    assert suspend(client, reason="   ").status_code == 422
+    assert suspend(client, "u-admin").status_code == 409
+    assert suspend(client, "nobody").status_code == 404
+    assert restore(client, "nobody").status_code == 404
+    path = "/admin/users/u-old/suspension"
+    assert client.put(path, headers=auth(ANN), json={"reason": "spite"}).status_code == 403
+    assert client.delete(path, headers=auth(ANN)).status_code == 403
+
+
+def test_a_suspended_admin_is_out_and_still_an_admin_after(client):
+    client.patch("/admin/users/u-ann/role", headers=auth(), json={"role": "admin"})
+    ann = auth({**ANN, "role": "admin"})
+    suspend(client)
+    assert client.get("/admin/me", headers=ann).status_code == 401
+    restore(client)
+    assert client.get("/admin/me", headers=ann).status_code == 200
+
+
+def test_correcting_the_reason_keeps_the_date(client):
+    first = suspend(client).json()["suspended_at"]
+    again = suspend(client, reason="Asked us to").json()
+    assert (again["suspended_at"], again["suspended_reason"]) == (first, "Asked us to")
+
+
+def test_suspending_and_restoring_are_logged_with_the_reason(client, db):
+    suspend(client)
+    restore(client)
+    on, off = logged(db)
+    assert (on.action, on.entity_type, on.entity_label) == ("update", "user", "ann")
+    assert on.changes["suspended_reason"] == {"from": None, "to": "Chargeback fraud"}
+    assert on.changes["suspended_at"]["from"] is None and on.changes["suspended_at"]["to"]
+    assert off.changes["suspended_reason"] == {"from": "Chargeback fraud", "to": None}
+
+
+def test_the_reason_leaves_with_the_account(client, db):
+    suspend(client)
+    restore(client)
+    path = next(r.path for r in user_routes.router.routes if "delete" in r.path)
+    assert client.post(path, headers=auth(ANN)).json()["status"] == "success"
+    assert all(set(r.changes) == {"suspended_at"} for r in logged(db))
+
+
+def test_suspended_people_get_no_pushes(db, monkeypatch):
+    from controllers.helpers import notification_scheduler, push
+    ann = db.get(UserModel, "u-ann")
+    ann.device_token, ann.suspended_at = "phone", datetime.utcnow()
+    db.commit()
+    monkeypatch.setattr(push.messaging, "Message", lambda **kw: kw)
+    monkeypatch.setattr(push.messaging, "Notification", lambda **kw: kw)
+    assert push.send_push(db, "u-ann", "Hi", "there") is False
+    monkeypatch.setattr(notification_scheduler, "SessionLocal", lambda: db)
+    reply = notification_scheduler.NotificationScheduler()._send_scheduled_notification("u-ann", "lunch")
+    assert reply["error"] == "Account suspended"
+    db.get(UserModel, "u-ann").suspended_at = None
+    db.commit()
+    assert push.send_push(db, "u-ann", "Hi", "there") is True
+
+
+def test_a_deleted_accounts_token_is_refused(client):
+    ghost = auth({"user_id": "u-gone", "username": "gone", "role": "user"})
+    assert client.post("/athlete/profile/get", headers=ghost).status_code == 401
 
 
 # ── audit log ──

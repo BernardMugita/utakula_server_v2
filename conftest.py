@@ -56,12 +56,12 @@ _stub_firebase()
 
 @pytest.fixture
 def real_role_check():
-    """Ask for this to have admins checked against the test's own database."""
+    """Ask for this to have accounts checked against the test's own database."""
 
 
 @pytest.fixture(autouse=True)
 def _trust_token_roles(request, monkeypatch):
-    """Take an admin token at its word.
+    """Take a token at its word.
 
     The real check opens its own session through connect, which in most tests
     is not the database the test filled.
@@ -70,4 +70,4 @@ def _trust_token_roles(request, monkeypatch):
         return
     from utils import current_role
 
-    monkeypatch.setattr(current_role, "stored_role", lambda user_id: "admin")
+    monkeypatch.setattr(current_role, "stored_account", lambda user_id: current_role.Account("admin"))
