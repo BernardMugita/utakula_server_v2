@@ -26,6 +26,7 @@ from routes.account_routes import router as account_router
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers import audit  # noqa: F401  importing it starts the audit log
+from controllers.helpers import admin_alerts
 from controllers.helpers.auth_events import purge_job, touch
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
@@ -105,6 +106,18 @@ async def lifespan(app: FastAPI):
         purge_job,
         trigger=CronTrigger(hour=3, minute=15, timezone=TIMEZONE),
         id="auth_event_purge",
+        replace_existing=True,
+    )
+    notification_scheduler.scheduler.add_job(
+        admin_alerts.sweep_job,
+        trigger=CronTrigger(minute=f"2-59/{admin_alerts.SWEEP_MINUTES}", timezone=TIMEZONE),
+        id="admin_alerts",
+        replace_existing=True,
+    )
+    notification_scheduler.scheduler.add_job(
+        admin_alerts.purge_job,
+        trigger=CronTrigger(hour=3, minute=20, timezone=TIMEZONE),
+        id="admin_alert_purge",
         replace_existing=True,
     )
     

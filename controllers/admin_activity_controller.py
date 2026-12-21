@@ -62,13 +62,15 @@ def _cell(value) -> str:
 class AdminActivityController:
 
     def auth_events(self, db: Session, user_id: Optional[str], event: Optional[str],
-                    since: Optional[datetime], until: Optional[datetime],
+                    ip_address: Optional[str], since: Optional[datetime], until: Optional[datetime],
                     limit: int, offset: int) -> AuthEventPage:
         query = select(AuthEventModel)
         if user_id:
             query = query.where(AuthEventModel.user_id == user_id)
         if event:
             query = query.where(AuthEventModel.event == event)
+        if ip_address:
+            query = query.where(AuthEventModel.ip_address == ip_address)
         query = _between(query, AuthEventModel.created_at, since, until)
         rows = db.scalars(query.order_by(AuthEventModel.id.desc()).limit(limit).offset(offset)).all()
         names = dict(db.execute(

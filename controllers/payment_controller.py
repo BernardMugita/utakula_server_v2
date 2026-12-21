@@ -30,7 +30,13 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from controllers.helpers.billing import complete_payment, fail_payment, load_subscription, tier_of
+from controllers.helpers.billing import (
+    complete_payment,
+    fail_payment,
+    load_subscription,
+    tier_of,
+    underpaid_reason,
+)
 from controllers.helpers.blend_notifications import notify_order
 from controllers.helpers.blend_orders import confirm_order, fail_order, orders_for
 from controllers.meal_plan_share_controller import sync_owner_sharing
@@ -306,7 +312,7 @@ class PaymentController:
                 "M-PESA paid %s against payment %s of %s — refusing to grant",
                 amount, payment.id, payment.amount,
             )
-            reason = f"Paid {amount:g} but {float(payment.amount):g} was due"
+            reason = underpaid_reason(amount, float(payment.amount))
             if for_order:
                 fail_order(db, payment, reason)
             else:

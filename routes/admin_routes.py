@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from connect import SessionLocal
 from controllers.admin_activity_controller import AdminActivityController, AuditFilters
 from controllers.admin_ai_controller import AdminAiController
+from controllers.admin_alert_controller import AdminAlertController
 from controllers.admin_blend_controller import AdminBlendController
 from controllers.admin_costing_controller import AdminCostingController
 from controllers.admin_food_controller import AdminFoodController
@@ -22,6 +23,9 @@ from controllers.admin_revenue_controller import AdminRevenueController
 from controllers.admin_usage_controller import AdminUsageController
 from controllers.admin_user_controller import AdminUserController
 from schemas.admin_schema import (
+    AdminAlertCount,
+    AdminAlertPage,
+    AdminAlertRow,
     AdminBlend,
     AdminFood,
     AdminFoodDetail,
@@ -65,6 +69,7 @@ revenue = AdminRevenueController()
 costing = AdminCostingController()
 activity = AdminActivityController()
 ai = AdminAiController()
+alerts = AdminAlertController()
 usage = AdminUsageController()
 
 
@@ -157,6 +162,33 @@ def restore_user(user_id: str, db: Session = Depends(get_db_connection)):
     return users.restore(db, user_id)
 
 
+# ── Alerts ──
+
+@router.get("/alerts", response_model=AdminAlertPage)
+def list_alerts(resolved: bool = False,
+                limit: int = Query(default=50, ge=1, le=200),
+                offset: int = Query(default=0, ge=0),
+                db: Session = Depends(get_db_connection)):
+    """Those still open, urgent first; or with ``resolved`` those dealt with, latest first."""
+    return alerts.list_alerts(db, resolved, limit, offset)
+
+
+@router.get("/alerts/count", response_model=AdminAlertCount)
+def count_alerts(db: Session = Depends(get_db_connection)):
+    return alerts.count(db)
+
+
+@router.put("/alerts/{alert_id}/resolution", response_model=AdminAlertRow)
+def resolve_alert(alert_id: int, db: Session = Depends(get_db_connection),
+                  current_user: dict = Depends(require_admin)):
+    return alerts.resolve(db, alert_id, current_user)
+
+
+@router.delete("/alerts/{alert_id}/resolution", response_model=AdminAlertRow)
+def reopen_alert(alert_id: int, db: Session = Depends(get_db_connection)):
+    return alerts.reopen(db, alert_id)
+
+
 # ── Usage ──
 
 @router.get("/usage", response_model=UsageSummary)
@@ -178,13 +210,14 @@ def ai_usage(days: int = Query(default=30, ge=1, le=90), db: Session = Depends(g
 @router.get("/auth-events", response_model=AuthEventPage)
 def auth_events(user_id: Optional[str] = Query(default=None, max_length=36),
                 event: Optional[str] = Query(default=None, max_length=40),
+                ip_address: Optional[str] = Query(default=None, max_length=45),
                 since: Optional[datetime] = None,
                 until: Optional[datetime] = None,
                 limit: int = Query(default=50, ge=1, le=200),
                 offset: int = Query(default=0, ge=0),
                 db: Session = Depends(get_db_connection)):
     """Sign-ins, failed attempts, signups and resets, newest first."""
-    return activity.auth_events(db, user_id, event, since, until, limit, offset)
+    return activity.auth_events(db, user_id, event, ip_address, since, until, limit, offset)
 
 
 def audit_filters(actor_id: Optional[str] = Query(default=None, max_length=36),

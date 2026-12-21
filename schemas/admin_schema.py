@@ -277,6 +277,35 @@ class AuditPage(BaseModel):
     items: List[AuditRow]
 
 
+# ── Alerts ───────────────────────────────────────────────────────────────────
+
+class AdminAlertRow(BaseModel):
+    id: int
+    kind: str
+    severity: Literal["urgent", "warning"]
+    title: str
+    body: str
+    times: int
+    first_seen_at: UtcDatetime
+    last_seen_at: UtcDatetime
+    user_id: Optional[str]
+    username: Optional[str]
+    actor_name: Optional[str]  # who did it, for a change made by an admin
+    ip_address: Optional[str]
+    resolved_at: Optional[UtcDatetime]
+    resolved_by: Optional[str]  # None on a resolved one: it cleared up by itself
+
+
+class AdminAlertPage(BaseModel):
+    total: int
+    items: List[AdminAlertRow]
+
+
+class AdminAlertCount(BaseModel):
+    open: int
+    urgent: int
+
+
 # ── AI usage ─────────────────────────────────────────────────────────────────
 
 class AiTotals(BaseModel):
