@@ -218,7 +218,7 @@ class AdminUserRow(BaseModel):
 
 
 class AdminUserDetail(AdminUserRow):
-    metrics: Optional[dict]
+    """Body metrics and body goals are private to the user: never add them here."""
     subscription: Optional[dict]
     payments: List[dict]
     meal_plan: Optional[dict]

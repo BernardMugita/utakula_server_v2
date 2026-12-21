@@ -141,12 +141,6 @@ class AdminUserController:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
         row = self._rows(db, [user])[0]
 
-        metrics = db.scalars(
-            select(UserMetricsModel)
-            .where(UserMetricsModel.user_id == user.id)
-            .order_by(UserMetricsModel.is_current.desc(), UserMetricsModel.created_at.desc())
-        ).first()
-
         sub = _latest_subscriptions(db, [user.id]).get(user.id)
         subscription = None
         if sub is not None:
@@ -213,7 +207,6 @@ class AdminUserController:
             athlete = {
                 "training_focus": athlete_row.training_focus,
                 "sessions_per_week": athlete_row.sessions_per_week,
-                "body_goal": athlete_row.body_goal,
                 "is_active": athlete_row.is_active,
                 "reminders": athlete_row.blend_reminders_enabled,
             }
@@ -225,15 +218,6 @@ class AdminUserController:
 
         detail = AdminUserDetail(
             **row.model_dump(),
-            metrics=None if metrics is None else {
-                "gender": metrics.gender,
-                "age": metrics.age,
-                "weight_kg": metrics.weight_kg,
-                "height_cm": metrics.height_cm,
-                "body_fat_percentage": metrics.body_fat_percentage,
-                "activity_level": metrics.activity_level,
-                "tdee": metrics.calculated_tdee,
-            },
             subscription=subscription,
             payments=payments,
             meal_plan=meal_plan,
@@ -242,7 +226,7 @@ class AdminUserController:
             feedback=_feedback(db, FoodFeedbackModel.user_id == user.id),
             orders=db.scalar(select(func.count()).where(BlendOrderModel.user_id == user.id)) or 0,
         )
-        # This page shows someone's health and payment details, so opening it is logged.
+        # This page shows someone's payment details, so opening it is logged.
         audit.record(db, audit.Action.VIEW, "user", user.id, user.username)
         return detail
 
