@@ -19,6 +19,7 @@ from controllers.admin_costing_controller import AdminCostingController
 from controllers.admin_food_controller import AdminFoodController
 from controllers.admin_order_controller import AdminOrderController
 from controllers.admin_revenue_controller import AdminRevenueController
+from controllers.admin_usage_controller import AdminUsageController
 from controllers.admin_user_controller import AdminUserController
 from schemas.admin_schema import (
     AdminBlend,
@@ -49,6 +50,7 @@ from schemas.admin_schema import (
     RoleRequest,
     SubscriptionRow,
     SuspensionRequest,
+    UsageSummary,
     UserStats,
 )
 from schemas.blend_order_schema import AdminHolidayRequest
@@ -63,6 +65,7 @@ revenue = AdminRevenueController()
 costing = AdminCostingController()
 activity = AdminActivityController()
 ai = AdminAiController()
+usage = AdminUsageController()
 
 
 def get_db_connection():
@@ -152,6 +155,14 @@ def suspend_user(user_id: str, request: SuspensionRequest, db: Session = Depends
 @router.delete("/users/{user_id}/suspension", response_model=AdminUserRow)
 def restore_user(user_id: str, db: Session = Depends(get_db_connection)):
     return users.restore(db, user_id)
+
+
+# ── Usage ──
+
+@router.get("/usage", response_model=UsageSummary)
+def app_usage(days: int = Query(default=30, ge=1, le=90), db: Session = Depends(get_db_connection)):
+    """Active people, sign-ups and who came back. The last ``days`` days in Nairobi, today included."""
+    return usage.summary(db, days)
 
 
 # ── AI usage ──

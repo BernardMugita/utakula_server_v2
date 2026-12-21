@@ -7,7 +7,7 @@ from controllers.food_controller import FoodController
 from schemas.calorie_schema import FoodWithCaloriesCreate
 from schemas.food_schema import (
     FoodCreate, FoodDelete, FoodGet, FoodRead, FoodUpdate, RetrieveFoodResponse, 
-    UpdateFoodResponse, DeleteFoodResponse, CreateFoodResponse, CreateBulkFoodResponse
+    UpdateFoodResponse, DeleteFoodResponse, CreateBulkFoodResponse
 )
 from utils.auth_dependency import require_admin
 
@@ -22,14 +22,6 @@ def get_db_connection():
     finally:
         db.close()
         
-@router.post("/foods/add_new_food", response_model=CreateFoodResponse)
-async def create_food(
-    food_data: FoodCreate,
-    db: Session = Depends(get_db_connection),
-    authorization: str = Header(...)
-):
-    return food_controller.add_new_food_with_calories(food_data, db, authorization)
-
 @router.post("/foods/bulk_add", response_model=CreateBulkFoodResponse)
 async def create_bulk_food(
     foods_data: List[FoodCreate],

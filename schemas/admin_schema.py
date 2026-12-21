@@ -316,6 +316,46 @@ class AiUsageSummary(BaseModel):
     top_users: List[AiUsageUser]
 
 
+class ActiveWindow(BaseModel):
+    people: int
+    # The same number of days just before; None if not all of them were recorded.
+    previous: Optional[int]
+    # False while recording is younger than the window, so the count is a partial one.
+    complete: bool
+
+
+class UsageDay(BaseModel):
+    """A day in Nairobi. None means it was not recorded, which is not the same as 0."""
+
+    day: date
+    active: Optional[int]
+    active_7: Optional[int]  # in the 7 days ending on this one
+    active_30: Optional[int]
+    signups: Optional[int]
+
+
+class RetentionCohort(BaseModel):
+    week_start: date
+    signups: int
+    # How many were active in their second week, third week and so on. None where
+    # the week is not over for all of them, or came before recording began.
+    came_back: List[Optional[int]]
+
+
+class UsageSummary(BaseModel):
+    """Everyone but admins."""
+
+    days: int
+    recorded_from: Optional[date]
+    total_users: int
+    today: ActiveWindow
+    last_7: ActiveWindow
+    last_30: ActiveWindow
+    signups: int
+    by_day: List[UsageDay]
+    cohorts: List[RetentionCohort]
+
+
 class CountItem(BaseModel):
     label: str
     count: int
