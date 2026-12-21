@@ -119,6 +119,7 @@ def test_tool_order_is_fixed():
         "record_food_feedback",
         "get_user_metrics",
         "get_preparation_instructions",
+        "search_foods",
     ]
 
 

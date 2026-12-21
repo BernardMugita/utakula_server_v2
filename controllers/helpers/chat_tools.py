@@ -25,22 +25,28 @@ import inspect
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable, Optional
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from controllers.new_meal_plan_controller import MealPlanController
 from controllers.pantry_controller import PantryController
 from controllers.user_metrics_controller import UserMetricsController
 from controllers.helpers.chat_preparation import write_preparation_instructions
+from controllers.helpers.dietary_needs import dietary_needs
 from controllers.helpers.feature_access import Feature, access_for, is_admin, is_allowed, locked_message
+from controllers.helpers.food_search import search_foods as find_foods
+from models.food_feedback_model import FeedbackSignal
 from schemas.meal_plan_schema import FoodFeedbackRequest, MealPlanPreferences
 from schemas.pantry_schema import (
     PantryAddRequest,
     PantryItemRemove,
     PantryItemUpsert,
 )
+from utils.enums import BodyGoal, DietaryRestriction, FoodAllergy, MedicalDietaryCondition
 
 logger = logging.getLogger(__name__)
 
@@ -163,14 +169,30 @@ async def add_pantry_items(
     )
     stock = payload if isinstance(payload, list) else []
 
+    if not ok:
+        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+
+    # The controller saves what it recognises and still answers "success", so
+    # what was saved is read from the stock and not from the request.
+    in_stock = {row["food_id"]: row["food_name"] for row in _compact(stock, _PANTRY_FIELDS)}
+    asked = list(dict.fromkeys(item["food_id"] for item in items))
+    saved = [in_stock[food_id] for food_id in asked if food_id in in_stock]
+    unknown = [food_id for food_id in asked if food_id not in in_stock]
+
+    result = {"ok": bool(saved), "message": message, "items": _compact(stock, _PANTRY_FIELDS)}
+    if unknown:
+        result["unrecognised_food_ids"] = unknown
+        result["message"] += ". Find the right food_id with search_foods."
+
     verb = "Corrected" if replace else "Added"
-    names = ", ".join(str(i.get("food_id")) for i in items[:3])
-    return ToolOutcome(
-        result={"ok": ok, "message": message, "items": _compact(stock, _PANTRY_FIELDS)},
-        summary=message if not ok else f"{verb} {len(items)} item(s): {names}",
-        ok=ok,
-        pantry=stock if ok else None,
-    )
+    names = ", ".join(saved[:3]) + (f" and {len(saved) - 3} more" if len(saved) > 3 else "")
+    missed = f"{len(unknown)} food(s) not recognised"
+    if not saved:
+        summary = f"Nothing was saved: {missed}"
+    else:
+        summary = f"{verb} {names}" + (f"; {missed}" if unknown else "")
+
+    return ToolOutcome(result=result, summary=summary, ok=bool(saved), pantry=stock)
 
 
 async def remove_pantry_item(ctx: ToolContext, food_id: str) -> ToolOutcome:
@@ -202,22 +224,86 @@ async def get_meal_plan(ctx: ToolContext) -> ToolOutcome:
     )
 
 
+_WEEK = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+
+
+def _local_weekday() -> int:
+    """Today's place in _WEEK, on the user's clock and not the server's."""
+    offset = timedelta(hours=float(os.getenv("APP_UTC_OFFSET_HOURS", "3")))
+    return ((datetime.utcnow() + offset).weekday() + 1) % 7
+
+
+def _first_days(week: list[dict], days: int) -> list[dict]:
+    """The next ``days`` days of a week, starting today.
+
+    The planner always builds Sunday to Saturday. A whole week is left in that
+    order; for fewer, the days someone means are the ones coming up.
+    """
+    if days >= len(week):
+        return week
+    today = _local_weekday()
+    upcoming = sorted(week, key=lambda day: (_WEEK.index(day["day"]) - today) % 7)
+    return upcoming[:days]
+
+
+def _brief_plan(week: list[dict]) -> list[dict]:
+    """A plan as the model needs it: what, how much, and the id to act on."""
+    brief = []
+    for day in week:
+        meals = {}
+        for meal, foods in day["meal_plan"].items():
+            rows = [food if isinstance(food, dict) else food.dict() for food in foods]
+            meals[meal] = [
+                {
+                    "food_id": row["id"],
+                    "food_name": row["name"],
+                    "grams": row["grams"],
+                    "kcal": row["total_calories"],
+                }
+                for row in rows
+            ]
+        brief.append({"day": day["day"], "total_kcal": day["total_calories"], **meals})
+    return brief
+
+
 async def suggest_meal_plan(
-    ctx: ToolContext, body_goal: str, days: int = 7, calorie_target: Optional[float] = None
+    ctx: ToolContext,
+    body_goal: str,
+    days: int = 7,
+    calorie_target: Optional[float] = None,
+    allergies: Optional[list[str]] = None,
+    dietary_restrictions: Optional[list[str]] = None,
+    medical_conditions: Optional[list[str]] = None,
 ) -> ToolOutcome:
-    preferences = MealPlanPreferences(
-        body_goal=body_goal,
-        days=days,
-        **({"calorie_target": calorie_target} if calorie_target is not None else {}),
+    if not 1 <= days <= 7:
+        message = "The planner covers 1 to 7 days."
+        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+
+    needs = asdict(dietary_needs(
+        ctx.db, ctx.current_user["user_id"], allergies, dietary_restrictions, medical_conditions
+    ))
+    target = (
+        {} if calorie_target is None
+        else {"daily_calorie_target": round(calorie_target), "use_calculated_tdee": False}
     )
+    preferences = MealPlanPreferences(body_goal=body_goal, **needs, **target)
     ok, message, payload = _unwrap(
         await meal_plan_controller.suggest_meal_plan(preferences, ctx.db, ctx.authorization)
     )
+    if not ok:
+        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+
+    week = _first_days(payload["meal_plan"], days)
     return ToolOutcome(
-        result=payload if ok else {"ok": False, "message": message},
-        summary=message or f"Drew up a {days}-day plan",
-        ok=ok,
-        meal_plan=payload if ok and isinstance(payload, dict) else None,
+        result={
+            "ok": True,
+            "saved": False,
+            "target_calories": payload["target_calories"],
+            "avoided_for": needs,
+            "days": _brief_plan(week),
+        },
+        summary=f"Drew up a {len(week)}-day plan",
+        meal_plan={**payload, "meal_plan": week},
     )
 
 
@@ -241,7 +327,7 @@ async def record_food_feedback(ctx: ToolContext, food_id: str, signal: str) -> T
 
 async def get_user_metrics(ctx: ToolContext) -> ToolOutcome:
     ok, message, payload = _unwrap(
-        metrics_controller.get_current_user_metrics(ctx.db, ctx.current_user)
+        metrics_controller.get_current_user_metrics(ctx.db, ctx.authorization)
     )
     return ToolOutcome(
         result=payload if ok else {"ok": False, "message": message},
@@ -276,6 +362,20 @@ async def get_preparation_instructions(ctx: ToolContext, foods: list[str]) -> To
 
 
 # --------------------------------------------------------------------------
+# The food library
+# --------------------------------------------------------------------------
+
+
+async def search_foods(ctx: ToolContext, queries: list[str]) -> ToolOutcome:
+    found = find_foods(ctx.db, queries)
+    missing = [query for query, foods in found.items() if not foods]
+    summary = f"Looked up {', '.join(queries[:3])}"
+    if missing:
+        summary += f"; no match for {', '.join(missing[:3])}"
+    return ToolOutcome(result={"matches": found}, summary=summary)
+
+
+# --------------------------------------------------------------------------
 # The surface the model sees
 # --------------------------------------------------------------------------
 
@@ -283,6 +383,14 @@ async def get_preparation_instructions(ctx: ToolContext, foods: list[str]) -> To
 # rate on the models that support it, and the cache is keyed on the leading
 # bytes of the request — so reshuffling this list on a deploy quietly doubles
 # the input cost of every conversation and reports nothing.
+def _any_of(values, description: str) -> dict:
+    return {
+        "type": "array",
+        "items": {"type": "string", "enum": [value.value for value in values]},
+        "description": description,
+    }
+
+
 _TOOL_SPECS: list[dict] = [
     {
         "name": "get_pantry",
@@ -307,7 +415,7 @@ _TOOL_SPECS: list[dict] = [
             "replace=false to add to what is already there (they bought more "
             "rice) and replace=true to overwrite it (the stored amount was "
             "wrong). Only the user's wording tells you which. food_id must come "
-            "from get_pantry or a meal plan — never invent one."
+            "from search_foods, get_pantry or a meal plan — never invent one."
         ),
         "strict": True,
         "parameters": {
@@ -383,15 +491,43 @@ _TOOL_SPECS: list[dict] = [
             "properties": {
                 "body_goal": {
                     "type": "string",
-                    "description": "The user's goal, e.g. LOSE_WEIGHT, MAINTAIN, GAIN_MUSCLE.",
+                    "enum": list(BodyGoal.__members__),
+                    "description": "The user's goal. MAINTENANCE if they have not said.",
                 },
-                "days": {"type": "integer", "minimum": 1, "maximum": 14},
+                "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7,
+                    "description": "How many days, starting today. 7 for a whole week.",
+                },
                 "calorie_target": {
                     "type": ["number", "null"],
-                    "description": "Override the calculated TDEE. Null to let the planner work it out.",
+                    "description": (
+                        "Daily kcal, only if the user named a figure (1200 to 5000). "
+                        "Null to let the planner work it out."
+                    ),
                 },
+                "allergies": _any_of(
+                    FoodAllergy,
+                    "Every allergy the user has mentioned in this conversation. Saved "
+                    "ones are added automatically. Empty if none.",
+                ),
+                "dietary_restrictions": _any_of(
+                    DietaryRestriction, "Every diet the user has said they follow. Empty if none."
+                ),
+                "medical_conditions": _any_of(
+                    MedicalDietaryCondition,
+                    "Every condition the user has said they have. Empty if none.",
+                ),
             },
-            "required": ["body_goal", "days", "calorie_target"],
+            "required": [
+                "body_goal",
+                "days",
+                "calorie_target",
+                "allergies",
+                "dietary_restrictions",
+                "medical_conditions",
+            ],
             "additionalProperties": False,
         },
     },
@@ -409,7 +545,8 @@ _TOOL_SPECS: list[dict] = [
                 "food_id": {"type": "string"},
                 "signal": {
                     "type": "string",
-                    "description": "The judgement being recorded, e.g. 'dislike'.",
+                    "enum": [FeedbackSignal.DISLIKED],
+                    "description": "The judgement being recorded.",
                 },
             },
             "required": ["food_id", "signal"],
@@ -449,6 +586,33 @@ _TOOL_SPECS: list[dict] = [
                 }
             },
             "required": ["foods"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "search_foods",
+        "description": (
+            "Find foods in the app's library by name, to get the food_id other "
+            "tools need. Call this when the user names a food you have no "
+            "food_id for, such as something they just bought. Look up everything "
+            "they named in one call. Names are mostly English with some Swahili, "
+            "so if one finds nothing, try the other language. is_plannable=false "
+            "means a raw ingredient: what someone brings home from the shop is "
+            "usually that, not the cooked dish."
+        ),
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "queries": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": 15,
+                    "description": "One food name per entry, without quantities.",
+                }
+            },
+            "required": ["queries"],
             "additionalProperties": False,
         },
     },
@@ -497,6 +661,7 @@ TOOL_DISPATCH: dict[str, ToolFn] = {
     "record_food_feedback": record_food_feedback,
     "get_user_metrics": get_user_metrics,
     "get_preparation_instructions": get_preparation_instructions,
+    "search_foods": search_foods,
 }
 
 
@@ -566,6 +731,11 @@ async def run_tool(name: str, arguments: dict, ctx: ToolContext) -> ToolOutcome:
             summary=f"{name} was called incorrectly",
             ok=False,
         )
+    except HTTPException as exc:
+        # A controller refusing the request, in words meant to be read.
+        detail = exc.detail.get("message") if isinstance(exc.detail, dict) else exc.detail
+        message = str(detail or "That did not work.")
+        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
     except Exception as exc:
         logger.exception("Tool %s failed", name)
         return ToolOutcome(

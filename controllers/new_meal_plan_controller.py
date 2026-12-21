@@ -18,7 +18,7 @@ from models.user_metrics_model import UserMetricsModel
 from models.pantry_item_model import PantryItemModel
 
 from schemas.meal_plan_schema import (
-    MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse,
+    MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse, FoodFeedbackResponse,
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse,
     SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse,
     PlanSource
