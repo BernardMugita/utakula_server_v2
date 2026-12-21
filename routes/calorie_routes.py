@@ -5,6 +5,7 @@ from controllers.calorie_controller import CalorieController
 from schemas.calorie_schema import (
     CalorieCreate, CalorieGet, CalorieUpdate, CreateCalorieResponse, CalorieRead, FetchCalorieResponse, UpdateCalorieResponse
 )
+from utils.auth_dependency import require_admin
 
 router = APIRouter()
 calorie_controller = CalorieController()
@@ -40,7 +41,8 @@ async def get_calorie_by_food_id(
 ):
     return calorie_controller.get_calorie_by_food_id(db, calorie_data, authorization)
 
-@router.post("/calories/update_calorie_info", response_model=UpdateCalorieResponse)
+@router.post("/calories/update_calorie_info", response_model=UpdateCalorieResponse,
+             dependencies=[Depends(require_admin)])
 async def update_calorie(
     db: Session = Depends(get_db_connection),
     calorie_data: CalorieUpdate = Body(...),

@@ -218,7 +218,6 @@ def subscribe(db, *, live=True):
     db.add(AthleteProfileModel(
         user_id=USER, training_focus="general", sessions_per_week=3,
         typical_session_minutes=60, preferred_slots=["pre", "post"], body_goal="MAINTENANCE",
-        allergies=[], medical_conditions=[], dietary_restrictions=[],
         training_time=time(18, 0), training_days=[], blend_reminders_enabled=True,
     ))
     db.commit()

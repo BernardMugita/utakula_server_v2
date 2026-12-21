@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import models  # noqa: F401  registers every model
+from models.athlete_profile_model import AthleteProfileModel
 from models.calorie_model import CalorieModel
 from models.food_feedback_model import FoodFeedbackModel
 from models.food_ingredient_model import FoodIngredientModel
@@ -209,11 +210,31 @@ def test_user_list_and_search(client):
 
 def test_user_detail(client):
     ann = client.get("/admin/users/u-ann", headers=auth(ADMIN)).json()
-    assert ann["metrics"]["tdee"] == 1900
     assert ann["meal_plan"] == {"id": "p1", "type": "PERSONAL", "source": "LIBRARY", "days": 1,
                                 "meals": 1, "average_daily_kcal": 1800, "sharing_paused": False}
     assert ann["feedback"]["disliked"] == 1
     assert ann["subscription"]["membership"] == "Plus"
+
+
+def test_body_metrics_are_private_to_the_user(client, db):
+    """Admins may see that metrics exist, never what they are."""
+    private = {"metrics", "gender", "age", "weight_kg", "height_cm", "body_fat_percentage",
+               "activity_level", "tdee", "calculated_tdee", "body_goal"}
+
+    def keys(value):
+        if isinstance(value, dict):
+            return set(value).union(*map(keys, value.values()))
+        if isinstance(value, list):
+            return set().union(*map(keys, value))
+        return set()
+
+    db.add(AthleteProfileModel(user_id="u-ann", training_focus="strength", sessions_per_week=3,
+                               body_goal="WEIGHT_LOSS"))
+    db.commit()
+    detail = client.get("/admin/users/u-ann", headers=auth(ADMIN)).json()
+    assert detail["has_metrics"] is True and detail["athlete"]["sessions_per_week"] == 3
+    assert not keys(detail) & private
+    assert not keys(client.get("/admin/users", headers=auth(ADMIN)).json()) & private
 
 
 def test_role_changes_but_not_your_own_demotion(client):

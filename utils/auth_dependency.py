@@ -37,6 +37,7 @@ import hmac
 import os
 
 from fastapi import Depends, Header, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from utils.jwt_utils import decode_access_token
@@ -59,7 +60,9 @@ async def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _UNAUTHENTICATED
 
-    claims = decode_access_token(credentials.credentials)
+    # In a thread because it reads the database. Waiting for a connection on the
+    # event loop would stop the other requests from handing theirs back.
+    claims = await run_in_threadpool(decode_access_token, credentials.credentials)
 
     if not claims.get("user_id"):
         # A signed token without an identity cannot authorise anything.

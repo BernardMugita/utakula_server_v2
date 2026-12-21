@@ -1,6 +1,6 @@
 # schemas/meal_plan_schema.py
 from enum import Enum
-from typing import Dict, Optional, Union
+from typing import Dict, Literal, Optional, Union
 import uuid
 from pydantic import BaseModel, Field
 
@@ -104,6 +104,9 @@ class ShoppingListEntry(BaseModel):
     suggestions: list[str] = []
 
 
+DayName = Literal["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
 class MealPlanPreferences(BaseModel):
     """Schema for meal plan preferences with optional TDEE override"""
     body_goal: str = Field(..., description="User's body goal: WEIGHT_LOSS, MUSCLE_GAIN, or MAINTENANCE")
@@ -116,6 +119,12 @@ class MealPlanPreferences(BaseModel):
     mode: PlanSource = Field(
         default=PlanSource.LIBRARY,
         description="LIBRARY builds from the whole food library; PANTRY builds from home stock.",
+    )
+    days: Optional[list[DayName]] = Field(
+        default=None,
+        min_length=1,
+        max_length=7,
+        description="Plan only these days, in this order. A whole week if absent.",
     )
 
 

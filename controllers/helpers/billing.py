@@ -149,6 +149,14 @@ def complete_payment(
     return subscription
 
 
+# Finds the reasons underpaid_reason writes; admins are alerted to them.
+UNDERPAID_PATTERN = "Paid % but % was due"
+
+
+def underpaid_reason(paid: float, due: float) -> str:
+    return f"Paid {paid:g} but {due:g} was due"
+
+
 def fail_payment(payment: PaymentHistoryModel, reason: str) -> None:
     payment.payment_status = PaymentStatus.FAILED
     payment.failure_reason = reason[:500] if reason else "Payment was not completed"

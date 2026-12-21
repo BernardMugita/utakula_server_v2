@@ -23,6 +23,7 @@ from controllers.blend_order_controller import BlendOrderController
 from controllers.helpers.billing import load_subscription, tier_of
 from controllers.helpers.blend_delivery import to_local
 from controllers.helpers.blend_streak import week_start
+from controllers.helpers.dietary_needs import save_needs, saved_needs
 from controllers.helpers.feature_access import (
     _FEATURE_NAMES,
     Feature,
@@ -68,6 +69,8 @@ from schemas.account_schema import (
     AccountSubscription,
     BodyMetrics,
     CancelRequest,
+    DietaryNeedsRead,
+    DietaryNeedsUpdate,
     FeatureAccess,
     GoalsUpdate,
     Intake,
@@ -383,6 +386,25 @@ class AccountController:
             db.rollback()
             raise
         return self.goals(db, current_user)
+
+    # ── Dietary needs ──
+
+    def dietary_needs(self, db: Session, current_user: dict) -> DietaryNeedsRead:
+        return DietaryNeedsRead.model_validate(saved_needs(db, str(current_user["user_id"])))
+
+    def update_dietary_needs(
+        self, request: DietaryNeedsUpdate, db: Session, current_user: dict
+    ) -> DietaryNeedsRead:
+        changes = request.model_dump(mode="json", exclude_none=True)
+        if not changes:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Nothing to update.")
+        try:
+            save_needs(db, str(current_user["user_id"]), **changes)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return self.dietary_needs(db, current_user)
 
     # ── Blends ──
 

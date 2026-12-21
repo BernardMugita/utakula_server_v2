@@ -6,11 +6,11 @@ always sent. The admin site is a new client, so it gets plain resources and
 validation strict enough that a typo cannot reach the meal planner.
 """
 
-from datetime import datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
-from typing import Dict, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
 
 from controllers.helpers.food_roles import FoodRole
 from models.food_model import MealTypeEnum
@@ -20,6 +20,15 @@ MACRO_NUTRIENTS = ("Carbohydrate", "Protein", "Fat", "Fiber")
 BLEND_ROLE = "blend"
 FOOD_ROLES = tuple(role.value for role in FoodRole) + (BLEND_ROLE,)
 NUTRIENTS = ("carbohydrate", "protein", "fat", "fiber")
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+# The database keeps UTC without saying so. Sent as is, a browser would read it
+# as local time, three hours out in Nairobi.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 # ── Foods ────────────────────────────────────────────────────────────────────
@@ -199,10 +208,17 @@ class AdminUserRow(BaseModel):
     is_athlete: bool
     subscription_status: Optional[str]
     membership_name: Optional[str]
+    # Null where not known: accounts older than the columns, or not seen since.
+    created_at: Optional[UtcDatetime]
+    updated_at: Optional[UtcDatetime]
+    last_login_at: Optional[UtcDatetime]
+    last_active_at: Optional[UtcDatetime]
+    suspended_at: Optional[UtcDatetime]
+    suspended_reason: Optional[str]
 
 
 class AdminUserDetail(AdminUserRow):
-    metrics: Optional[dict]
+    """Body metrics and body goals are private to the user: never add them here."""
     subscription: Optional[dict]
     payments: List[dict]
     meal_plan: Optional[dict]
@@ -214,6 +230,201 @@ class AdminUserDetail(AdminUserRow):
 
 class RoleRequest(BaseModel):
     role: Literal["user", "admin"]
+
+
+class SuspensionRequest(BaseModel):
+    # For the other admins; the person is not shown it.
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)]
+
+
+# ── Activity & audit ─────────────────────────────────────────────────────────
+
+class AuthEventRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    event: str
+    method: Optional[str]
+    reason: Optional[str]
+    user_id: Optional[str]
+    username: Optional[str]
+    ip_address: Optional[str]
+    user_agent: Optional[str]
+
+
+class AuthEventPage(BaseModel):
+    total: int
+    items: List[AuthEventRow]
+
+
+class AuditRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    actor_id: str
+    actor_name: Optional[str]
+    actor_role: Optional[str]
+    action: str
+    entity_type: str
+    entity_id: Optional[str]
+    entity_label: Optional[str]
+    # {field: {"from": ..., "to": ...}}; what was asked for, on an export
+    changes: dict
+    ip_address: Optional[str]
+    user_agent: Optional[str]
+
+
+class AuditPage(BaseModel):
+    total: int
+    items: List[AuditRow]
+
+
+# ── Alerts ───────────────────────────────────────────────────────────────────
+
+class AdminAlertRow(BaseModel):
+    id: int
+    kind: str
+    severity: Literal["urgent", "warning"]
+    title: str
+    body: str
+    times: int
+    first_seen_at: UtcDatetime
+    last_seen_at: UtcDatetime
+    user_id: Optional[str]
+    username: Optional[str]
+    actor_name: Optional[str]  # who did it, for a change made by an admin
+    ip_address: Optional[str]
+    resolved_at: Optional[UtcDatetime]
+    resolved_by: Optional[str]  # None on a resolved one: it cleared up by itself
+
+
+class AdminAlertPage(BaseModel):
+    total: int
+    items: List[AdminAlertRow]
+
+
+class AdminAlertCount(BaseModel):
+    open: int
+    urgent: int
+
+
+# ── API health ───────────────────────────────────────────────────────────────
+
+class ApiTotals(BaseModel):
+    requests: int = 0
+    errors: int = 0  # the server's fault
+    refused: int = 0  # not signed in, not found, not valid
+    slow: int = 0  # over a second
+    total_ms: int = 0
+    max_ms: int = 0
+
+
+class ApiHealthPoint(ApiTotals):
+    start: UtcDatetime
+    # False before counting began: unknown, not quiet.
+    recorded: bool
+
+
+class ApiRouteRow(ApiTotals):
+    method: str
+    route: str
+
+
+class ApiErrorRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    method: str
+    route: str
+    status: int
+    message: Optional[str]
+
+
+class ApiHealthSummary(BaseModel):
+    period: str
+    started_at: UtcDatetime
+    database_ms: float
+    recorded_since: Optional[UtcDatetime]
+    totals: ApiTotals
+    points: List[ApiHealthPoint]
+    routes: List[ApiRouteRow]  # most errors first
+    errors: List[ApiErrorRow]  # latest first
+
+
+# ── AI usage ─────────────────────────────────────────────────────────────────
+
+class AiTotals(BaseModel):
+    turns: int = 0  # messages sent to the assistant
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    requests: int = 0  # calls to the conversation model
+    recipes: int = 0  # calls to the recipe model
+    actions: int = 0
+    failed: int = 0
+
+
+class AiUsageDay(AiTotals):
+    day: date
+    users: int = 0
+
+
+class AiUsageModelRow(AiTotals):
+    model: str
+    name: str
+
+
+class AiUsageUser(AiTotals):
+    user_id: str
+    username: str
+    last_used_at: UtcDatetime
+
+
+class AiUsageSummary(BaseModel):
+    days: int
+    totals: AiTotals
+    users: int
+    # The first message ever recorded; days before it are unknown, not quiet.
+    recorded_since: Optional[UtcDatetime]
+    by_day: List[AiUsageDay]
+    by_model: List[AiUsageModelRow]
+    top_users: List[AiUsageUser]
+
+
+class ActiveWindow(BaseModel):
+    people: int
+    # The same number of days just before; None if not all of them were recorded.
+    previous: Optional[int]
+    # False while recording is younger than the window, so the count is a partial one.
+    complete: bool
+
+
+class UsageDay(BaseModel):
+    """A day in Nairobi. None means it was not recorded, which is not the same as 0."""
+
+    day: date
+    active: Optional[int]
+    active_7: Optional[int]  # in the 7 days ending on this one
+    active_30: Optional[int]
+    signups: Optional[int]
+
+
+class RetentionCohort(BaseModel):
+    week_start: date
+    signups: int
+    # How many were active in their second week, third week and so on. None where
+    # the week is not over for all of them, or came before recording began.
+    came_back: List[Optional[int]]
+
+
+class UsageSummary(BaseModel):
+    """Everyone but admins."""
+
+    days: int
+    recorded_from: Optional[date]
+    total_users: int
+    today: ActiveWindow
+    last_7: ActiveWindow
+    last_30: ActiveWindow
+    signups: int
+    by_day: List[UsageDay]
+    cohorts: List[RetentionCohort]
 
 
 class CountItem(BaseModel):

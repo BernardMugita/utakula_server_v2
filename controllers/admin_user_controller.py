@@ -1,16 +1,18 @@
 """Users and the numbers about them, as the admin site shows them.
 
-The users table carries no signup date, so nothing here is a trend over time;
-every figure is a count of what is true now.
+Every figure in the stats is a count of what is true now. Signup dates are only
+known for accounts made since they began to be recorded.
 """
 
 from collections import Counter
+from datetime import datetime
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from controllers.helpers import audit
 from models.athlete_profile_model import AthleteProfileModel
 from models.blend_order_model import BlendOrderModel
 from models.food_feedback_model import FoodFeedbackModel
@@ -32,6 +34,7 @@ from schemas.admin_schema import (
     FeedbackCounts,
     FoodSignal,
     RoleRequest,
+    SuspensionRequest,
     UserStats,
 )
 
@@ -106,11 +109,24 @@ class AdminUserController:
                 is_athlete=user.id in athletes,
                 subscription_status=_value(sub.subscription_status) if sub else None,
                 membership_name=names.get(sub.membership_id) if sub else None,
+                created_at=user.created_at,
+                updated_at=user.updated_at,
+                last_login_at=user.last_login_at,
+                last_active_at=user.last_active_at,
+                suspended_at=user.suspended_at,
+                suspended_reason=user.suspended_reason,
             ))
         return rows
 
-    def list_users(self, db: Session, search: Optional[str] = None) -> List[AdminUserRow]:
-        query = select(UserModel).order_by(func.lower(UserModel.username))
+    def list_users(self, db: Session, search: Optional[str] = None, sort: str = "name") -> List[AdminUserRow]:
+        """``sort``: name, or one of the dates, newest first with unknown dates last."""
+        by_name = func.lower(UserModel.username)
+        query = select(UserModel)
+        if sort == "name":
+            query = query.order_by(by_name)
+        else:
+            when = getattr(UserModel, sort)
+            query = query.order_by(when.is_(None), when.desc(), by_name)
         if search:
             like = f"%{search.strip().lower()}%"
             query = query.where(or_(
@@ -124,12 +140,6 @@ class AdminUserController:
         if user is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
         row = self._rows(db, [user])[0]
-
-        metrics = db.scalars(
-            select(UserMetricsModel)
-            .where(UserMetricsModel.user_id == user.id)
-            .order_by(UserMetricsModel.is_current.desc(), UserMetricsModel.created_at.desc())
-        ).first()
 
         sub = _latest_subscriptions(db, [user.id]).get(user.id)
         subscription = None
@@ -197,7 +207,6 @@ class AdminUserController:
             athlete = {
                 "training_focus": athlete_row.training_focus,
                 "sessions_per_week": athlete_row.sessions_per_week,
-                "body_goal": athlete_row.body_goal,
                 "is_active": athlete_row.is_active,
                 "reminders": athlete_row.blend_reminders_enabled,
             }
@@ -207,17 +216,8 @@ class AdminUserController:
         ).first()
         household = {"name": household_row.name} if household_row else None
 
-        return AdminUserDetail(
+        detail = AdminUserDetail(
             **row.model_dump(),
-            metrics=None if metrics is None else {
-                "gender": metrics.gender,
-                "age": metrics.age,
-                "weight_kg": metrics.weight_kg,
-                "height_cm": metrics.height_cm,
-                "body_fat_percentage": metrics.body_fat_percentage,
-                "activity_level": metrics.activity_level,
-                "tdee": metrics.calculated_tdee,
-            },
             subscription=subscription,
             payments=payments,
             meal_plan=meal_plan,
@@ -226,6 +226,9 @@ class AdminUserController:
             feedback=_feedback(db, FoodFeedbackModel.user_id == user.id),
             orders=db.scalar(select(func.count()).where(BlendOrderModel.user_id == user.id)) or 0,
         )
+        # This page shows someone's payment details, so opening it is logged.
+        audit.record(db, audit.Action.VIEW, "user", user.id, user.username)
+        return detail
 
     def set_role(self, db: Session, user_id: str, request: RoleRequest, current_user: dict) -> AdminUserRow:
         user = db.get(UserModel, user_id)
@@ -236,7 +239,29 @@ class AdminUserController:
             raise HTTPException(status.HTTP_409_CONFLICT, "You cannot remove your own admin role")
         user.role = request.role
         db.commit()
-        # The new role takes effect at their next sign-in, when a token is issued.
+        # Removing an admin takes effect on their next request. A new admin has to
+        # sign in again, for a token that says so.
+        return self._rows(db, [user])[0]
+
+    def suspend(self, db: Session, user_id: str, request: SuspensionRequest, current_user: dict) -> AdminUserRow:
+        """Shut an account out, or correct the reason it is. Takes effect on its next request."""
+        user = db.get(UserModel, user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        if user.id == current_user.get("user_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You cannot suspend your own account")
+        if user.suspended_at is None:
+            user.suspended_at = datetime.utcnow()
+        user.suspended_reason = request.reason
+        db.commit()
+        return self._rows(db, [user])[0]
+
+    def restore(self, db: Session, user_id: str) -> AdminUserRow:
+        user = db.get(UserModel, user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        user.suspended_at = user.suspended_reason = None
+        db.commit()
         return self._rows(db, [user])[0]
 
     def stats(self, db: Session) -> UserStats:

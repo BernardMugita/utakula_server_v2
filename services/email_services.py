@@ -54,7 +54,7 @@ class EmailService:
             message.attach(part2)
             
             # Send email via SMTP
-            with smtplib.SMTP_SSL(self.smtp_server, self.smtp_port) as server:
+            with smtplib.SMTP_SSL(self.smtp_server, self.smtp_port, timeout=30) as server:
                 server.login(self.sender_email, self.sender_password)
                 server.sendmail(
                     self.sender_email,

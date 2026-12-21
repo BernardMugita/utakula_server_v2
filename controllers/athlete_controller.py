@@ -1,6 +1,6 @@
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -29,6 +29,7 @@ from controllers.helpers.blend_substitutions import (
     BlendSubstitutions,
     avoidance_set,
 )
+from controllers.helpers.dietary_needs import FIELDS, DietaryNeeds, save_needs, saved_needs
 from models.athlete_profile_model import AthleteProfileModel
 from models.blend_log_model import BlendLogModel
 from models.blend_order_model import BlendOrderModel
@@ -118,7 +119,7 @@ class AthleteController:
     # ── Profile ──────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _profile_payload(profile: AthleteProfileModel) -> Dict[str, Any]:
+    def _profile_payload(profile: AthleteProfileModel, needs: DietaryNeeds) -> Dict[str, Any]:
         return {
             "id": profile.id,
             "training_focus": profile.training_focus,
@@ -126,9 +127,9 @@ class AthleteController:
             "typical_session_minutes": profile.typical_session_minutes,
             "preferred_slots": profile.preferred_slots or [],
             "body_goal": profile.body_goal,
-            "allergies": profile.allergies or [],
-            "medical_conditions": profile.medical_conditions or [],
-            "dietary_restrictions": profile.dietary_restrictions or [],
+            "allergies": needs.allergies,
+            "medical_conditions": needs.medical_conditions,
+            "dietary_restrictions": needs.dietary_restrictions,
             "training_time": (
                 profile.training_time.strftime("%H:%M") if profile.training_time else None
             ),
@@ -150,7 +151,7 @@ class AthleteController:
             return {
                 "status": "success",
                 "message": "Athlete profile retrieved successfully.",
-                "payload": self._profile_payload(profile),
+                "payload": self._profile_payload(profile, saved_needs(db, current_user["user_id"])),
             }
         except Exception as e:
             logger.error(f"Error in get_profile: {e}", exc_info=True)
@@ -171,14 +172,19 @@ class AthleteController:
                 # Already the canonical name — the schema normalises whichever
                 # spelling arrived.
                 "body_goal": request.body_goal,
-                "allergies": [a.value for a in request.allergies],
-                "medical_conditions": [c.value for c in request.medical_conditions],
-                "dietary_restrictions": [r.value for r in request.dietary_restrictions],
                 "training_time": request.training_time,
                 "training_days": [d.value for d in request.training_days],
                 "blend_reminders_enabled": request.blend_reminders_enabled,
                 "is_active": request.is_active,
             }
+
+            # Kept apart from the profile, because anyone may have them. Someone
+            # setting up Athlete-0 for the first time was shown an empty form,
+            # so what it leaves out was never seen, let alone removed.
+            save_needs(db, user_id, add=profile is None, **{
+                name: [value.value for value in getattr(request, name)]
+                for name in FIELDS if name in request.model_fields_set
+            })
 
             if profile:
                 for key, value in values.items():
@@ -195,7 +201,7 @@ class AthleteController:
             return {
                 "status": "success",
                 "message": "Athlete profile saved successfully.",
-                "payload": self._profile_payload(profile),
+                "payload": self._profile_payload(profile, saved_needs(db, user_id)),
             }
         except Exception as e:
             db.rollback()
@@ -220,7 +226,7 @@ class AthleteController:
     ) -> AthleteInputs:
         """Assemble the health picture a prescription is built from.
 
-        Everything comes off the athlete profile rather than the request, so a
+        Everything comes off what is saved rather than the request, so a
         client that forgets to send an allergy cannot be served one.
         """
         profile = self._load_profile(db, user_id)
@@ -237,14 +243,12 @@ class AthleteController:
         inputs = AthleteInputs(
             user_id=user_id,
             weight_kg=(metrics.weight_kg if metrics else DEFAULT_WEIGHT_KG),
+            **asdict(saved_needs(db, user_id)),
         )
 
         if profile:
             inputs.body_goal = normalize_goal(profile.body_goal)
             inputs.training_focus = profile.training_focus or "general"
-            inputs.allergies = list(profile.allergies or [])
-            inputs.medical_conditions = list(profile.medical_conditions or [])
-            inputs.dietary_restrictions = list(profile.dietary_restrictions or [])
             inputs.session_duration = self._duration_band(
                 profile.typical_session_minutes
             )

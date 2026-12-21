@@ -17,6 +17,7 @@ from controllers.helpers.family_reminders import own_portions
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from controllers.household_controller import HouseholdController
 from controllers.new_meal_plan_controller import MealPlanController
+from models.dietary_profile_model import DietaryProfileModel
 from models.alert_model import AlertModel
 from models.calorie_model import CalorieModel
 from models.food_feedback_model import FoodFeedbackModel
@@ -126,6 +127,7 @@ def db():
         return statement.replace(" ON UPDATE CURRENT_TIMESTAMP", ""), parameters
 
     Base.metadata.create_all(bind=engine, tables=[
+        DietaryProfileModel.__table__,
         UserModel.__table__, UserMetricsModel.__table__, MembershipModel.__table__,
         SubscriptionModel.__table__, MealPlanModel.__table__, MealPlanDayModel.__table__,
         MealPlanMealModel.__table__, MealPlanFoodItemModel.__table__, FoodFeedbackModel.__table__,

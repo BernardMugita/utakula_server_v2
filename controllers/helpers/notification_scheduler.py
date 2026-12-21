@@ -139,6 +139,9 @@ class NotificationScheduler:
             if not user:
                 logger.error(f"❌ User {user_id} not found")
                 return {"success": False, "error": "User not found"}
+
+            if user.suspended_at is not None:
+                return {"success": False, "error": "Account suspended"}
             
             if not user.device_token:
                 logger.error(f"❌ User {user_id} has no device token")

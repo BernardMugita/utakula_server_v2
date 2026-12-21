@@ -16,6 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from controllers.blend_order_controller import BlendOrderController
 from controllers.helpers import push
+from models.dietary_profile_model import DietaryProfileModel
 from models.alert_model import AlertModel
 from controllers.helpers.blend_delivery import delivery_slot, describe, statutory_holidays
 from controllers.helpers.blend_kit import pack_kit
@@ -164,6 +165,7 @@ def db():
         return statement.replace(" ON UPDATE CURRENT_TIMESTAMP", ""), parameters
 
     Base.metadata.create_all(bind=engine, tables=[
+        DietaryProfileModel.__table__,
         UserModel.__table__, MembershipModel.__table__, SubscriptionModel.__table__,
         FoodModel.__table__, CalorieModel.__table__, FoodIngredientModel.__table__,
         PantryItemModel.__table__, UserMetricsModel.__table__, AthleteProfileModel.__table__,

@@ -18,7 +18,7 @@ from models.user_metrics_model import UserMetricsModel
 from models.pantry_item_model import PantryItemModel
 
 from schemas.meal_plan_schema import (
-    MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse,
+    MealPlanPreferences, CreateMealPlanResponse, FetchMemberPlansResponse, FoodFeedbackResponse,
     MealPlanCreate, MealPlanRead, MealPlanUpdate, RetrieveMealPlanResponse,
     SharedMealPlanRead, SuggestMealPlanResponse, SuggestedMealPlan, UpdateMealPlanResponse,
     PlanSource
@@ -28,6 +28,7 @@ from schemas.food_schema import FoodRead
 from utils.helper_utils import HelperUtils
 from controllers.helpers.meal_plan_helpers import MealPlanHelpers
 from controllers.helpers.blend_ledger import kcal_logged_today
+from controllers.helpers.dietary_needs import saved_needs
 from controllers.helpers.pantry_ledger import PantryLedger, Recipes
 from controllers.helpers.pantry_scope import ensure_pantry_access
 from controllers.helpers.feature_access import Access, Feature, access_for, ensure_access
@@ -786,11 +787,18 @@ class MealPlanController:
 
             logger.info(f"Loaded {len(food_read_list)} foods for user {user_id}")
 
-            # Filter by dietary requirements
+            # Filter by dietary requirements. A saved allergy always counts: a
+            # form that did not know about it is no reason to serve it. Diet and
+            # conditions sent with the request are a choice for this plan, so
+            # the saved ones stand in only when none were sent.
+            saved = saved_needs(db, user_id)
+            sent = meal_plan_preferences.model_fields_set
             outcome = MealPlanHelpers.filter_with_diagnostics(
-                meal_plan_preferences.dietary_restrictions or [],
-                meal_plan_preferences.allergies or [],
-                meal_plan_preferences.medical_conditions or [],
+                (meal_plan_preferences.dietary_restrictions or [])
+                if "dietary_restrictions" in sent else saved.dietary_restrictions,
+                sorted({*(meal_plan_preferences.allergies or []), *saved.allergies}),
+                (meal_plan_preferences.medical_conditions or [])
+                if "medical_conditions" in sent else saved.medical_conditions,
                 food_read_list
             )
 
@@ -881,6 +889,7 @@ class MealPlanController:
                     weight_kg=weight_kg,
                     seed_parts=seed_parts,
                     standings=standings,
+                    day_names=meal_plan_preferences.days,
                 )
 
                 return {
@@ -921,6 +930,7 @@ class MealPlanController:
                 weight_kg=weight_kg,
                 seed_parts=seed_parts,
                 standings=standings,
+                day_names=meal_plan_preferences.days,
             )
 
             return {

@@ -88,7 +88,7 @@ def test_a_turn_is_one_row_with_every_call_summed(db, monkeypatch):
         # The recipe tool calls the smaller model from inside the turn.
         await chat_preparation.write_preparation_instructions(["Pilau"])
         return types.SimpleNamespace(result={"ok": True}, summary="Wrote a recipe", ok=True,
-                                     locked_feature=None, pantry=None, meal_plan=None)
+                                     locked_feature=None, pantry=None, meal_plan=None, pending_change=None)
 
     monkeypatch.setattr(chat_controller, "run_tool", fake_tool)
     model = FakeModel(
@@ -116,7 +116,7 @@ def test_a_failed_turn_is_recorded_as_failed(db, monkeypatch):
     model = FakeModel(reply(content="", tool_calls=[tool_call("x")]), error)
 
     async def fake_tool(name, arguments, ctx):
-        return types.SimpleNamespace(result={}, summary="", ok=True, locked_feature=None, pantry=None, meal_plan=None)
+        return types.SimpleNamespace(result={}, summary="", ok=True, locked_feature=None, pantry=None, meal_plan=None, pending_change=None)
 
     monkeypatch.setattr(chat_controller, "run_tool", fake_tool)
     ask(db, monkeypatch, model)
