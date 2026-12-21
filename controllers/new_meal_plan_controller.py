@@ -881,6 +881,7 @@ class MealPlanController:
                     weight_kg=weight_kg,
                     seed_parts=seed_parts,
                     standings=standings,
+                    day_names=meal_plan_preferences.days,
                 )
 
                 return {
@@ -921,6 +922,7 @@ class MealPlanController:
                 weight_kg=weight_kg,
                 seed_parts=seed_parts,
                 standings=standings,
+                day_names=meal_plan_preferences.days,
             )
 
             return {

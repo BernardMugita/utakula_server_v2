@@ -11,8 +11,9 @@ Two absences are deliberate:
 * Nothing reaches ``blend_dosing``. Athlete-zero prescriptions are numbers with
   a body on the other end of them; they are returned verbatim from the
   deterministic helper by the athlete routes, never composed by a model.
-* Nothing writes a meal plan directly. ``suggest_meal_plan`` calls the scorer
-  and returns its preview. The planner stays the planner.
+* Nothing writes a meal plan of its own, or without being told to.
+  ``suggest_meal_plan`` calls the scorer, and saving it or swapping a dish is
+  only an offer (``pending_changes``) until the user answers in a later message.
 
 Tool results are trimmed before they go back to the model — see ``_compact``.
 A full pantry serialisation is mostly fields the model cannot act on, and every
@@ -25,8 +26,8 @@ import inspect
 import json
 import logging
 import os
-from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+import uuid
+from dataclasses import asdict, dataclass, field
 from typing import Any, Awaitable, Callable, Optional
 
 from fastapi import HTTPException
@@ -36,11 +37,25 @@ from controllers.new_meal_plan_controller import MealPlanController
 from controllers.pantry_controller import PantryController
 from controllers.user_metrics_controller import UserMetricsController
 from controllers.helpers.chat_preparation import write_preparation_instructions
+from controllers.helpers import pending_changes, plan_choice, plan_edits
 from controllers.helpers.dietary_needs import dietary_needs
 from controllers.helpers.feature_access import Feature, access_for, is_admin, is_allowed, locked_message
 from controllers.helpers.food_search import search_foods as find_foods
+from controllers.helpers.local_time import WEEK, days_from_today
+from controllers.helpers.shopping_list import shopping_list
+from controllers.household_controller import FAMILY
+from controllers.meal_plan_share_controller import shared_week
 from models.food_feedback_model import FeedbackSignal
-from schemas.meal_plan_schema import FoodFeedbackRequest, MealPlanPreferences
+from models.food_model import FoodModel
+from models.user_model import UserModel
+from schemas.meal_plan_schema import (
+    DayMealPlan,
+    FoodFeedbackRequest,
+    MealPlanCreate,
+    MealPlanPreferences,
+    MealPlanUpdate,
+    PlanSource,
+)
 from schemas.pantry_schema import (
     PantryAddRequest,
     PantryItemRemove,
@@ -70,6 +85,9 @@ class ToolContext:
     db: Session
     current_user: dict
     authorization: str
+    # One per message from the user. A change offered in a turn cannot be
+    # carried out in it.
+    turn_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
 
 @dataclass
@@ -88,6 +106,12 @@ class ToolOutcome:
     meal_plan: Optional[dict] = None
     # The feature_access.Feature value this call was refused for, if any.
     locked_feature: Optional[str] = None
+    # Set when the tool offered a change and is waiting to be told to make it.
+    pending_change: Optional[dict] = None
+
+
+def _refused(message: str) -> ToolOutcome:
+    return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
 
 
 ToolFn = Callable[..., Awaitable[ToolOutcome]]
@@ -213,57 +237,56 @@ async def remove_pantry_item(ctx: ToolContext, food_id: str) -> ToolOutcome:
 # --------------------------------------------------------------------------
 
 
-async def get_meal_plan(ctx: ToolContext) -> ToolOutcome:
-    ok, message, payload = _unwrap(
-        meal_plan_controller.get_user_meal_plan(ctx.db, ctx.authorization)
-    )
-    return ToolOutcome(
-        result=payload if ok else {"ok": False, "message": message},
-        summary=message or "Read your meal plan",
-        ok=ok,
-    )
+def _plain_days(days: list) -> list[dict]:
+    """Days as plain JSON, whether they came from the planner or the database."""
+    return [DayMealPlan.model_validate(day).model_dump(mode="json") for day in days]
 
 
-_WEEK = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
-
-
-def _local_weekday() -> int:
-    """Today's place in _WEEK, on the user's clock and not the server's."""
-    offset = timedelta(hours=float(os.getenv("APP_UTC_OFFSET_HOURS", "3")))
-    return ((datetime.utcnow() + offset).weekday() + 1) % 7
-
-
-def _first_days(week: list[dict], days: int) -> list[dict]:
-    """The next ``days`` days of a week, starting today.
-
-    The planner always builds Sunday to Saturday. A whole week is left in that
-    order; for fewer, the days someone means are the ones coming up.
-    """
-    if days >= len(week):
-        return week
-    today = _local_weekday()
-    upcoming = sorted(week, key=lambda day: (_WEEK.index(day["day"]) - today) % 7)
-    return upcoming[:days]
-
-
-def _brief_plan(week: list[dict]) -> list[dict]:
+def _brief_plan(days: list[dict]) -> list[dict]:
     """A plan as the model needs it: what, how much, and the id to act on."""
-    brief = []
-    for day in week:
-        meals = {}
-        for meal, foods in day["meal_plan"].items():
-            rows = [food if isinstance(food, dict) else food.dict() for food in foods]
-            meals[meal] = [
-                {
-                    "food_id": row["id"],
-                    "food_name": row["name"],
-                    "grams": row["grams"],
-                    "kcal": row["total_calories"],
-                }
-                for row in rows
-            ]
-        brief.append({"day": day["day"], "total_kcal": day["total_calories"], **meals})
-    return brief
+    return [
+        {
+            "day": day["day"],
+            "total_kcal": day["total_calories"],
+            "total_macros": day["total_macros"],
+            **{
+                meal: [
+                    {
+                        "food_id": dish["id"],
+                        "food_name": dish["name"],
+                        "grams": dish["grams"],
+                        "kcal": dish["total_calories"],
+                    }
+                    for dish in dishes
+                ]
+                for meal, dishes in day["meal_plan"].items()
+            },
+        }
+        for day in days
+    ]
+
+
+def _plan_in_use(ctx: ToolContext) -> tuple[Any, list[dict], Optional[str]]:
+    """The plan this person follows, its days, and its owner's name if not theirs."""
+    user_id = str(ctx.current_user["user_id"])
+    plan = plan_choice.active_plan(ctx.db, user_id)
+    if plan is None:
+        return None, [], None
+    if str(plan.user_id) == user_id:
+        _, _, payload = _unwrap(meal_plan_controller.get_user_meal_plan(ctx.db, ctx.authorization))
+        return plan, _plain_days(payload["meal_plan"]), None
+    owner = ctx.db.get(UserModel, str(plan.user_id))
+    return plan, _plain_days(shared_week(ctx.db, plan)), owner.username if owner else "someone else"
+
+
+async def get_meal_plan(ctx: ToolContext) -> ToolOutcome:
+    plan, days, owner = _plan_in_use(ctx)
+    if plan is None:
+        return _refused("There is no saved meal plan yet.")
+    result = {"plan_type": plan.plan_type or "PERSONAL", "days": _brief_plan(days)}
+    if owner:
+        result["shared_by"] = owner
+    return ToolOutcome(result=result, summary="Read your meal plan")
 
 
 async def suggest_meal_plan(
@@ -274,10 +297,10 @@ async def suggest_meal_plan(
     allergies: Optional[list[str]] = None,
     dietary_restrictions: Optional[list[str]] = None,
     medical_conditions: Optional[list[str]] = None,
+    source: str = PlanSource.LIBRARY.value,
 ) -> ToolOutcome:
     if not 1 <= days <= 7:
-        message = "The planner covers 1 to 7 days."
-        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+        return _refused("The planner covers 1 to 7 days.")
 
     needs = asdict(dietary_needs(
         ctx.db, ctx.current_user["user_id"], allergies, dietary_restrictions, medical_conditions
@@ -286,24 +309,177 @@ async def suggest_meal_plan(
         {} if calorie_target is None
         else {"daily_calorie_target": round(calorie_target), "use_calculated_tdee": False}
     )
-    preferences = MealPlanPreferences(body_goal=body_goal, **needs, **target)
+    preferences = MealPlanPreferences(
+        body_goal=body_goal,
+        mode=source,
+        # A whole week keeps the planner's own order; for fewer, the days
+        # someone means are the ones coming up.
+        days=None if days == 7 else days_from_today(days),
+        **needs,
+        **target,
+    )
     ok, message, payload = _unwrap(
         await meal_plan_controller.suggest_meal_plan(preferences, ctx.db, ctx.authorization)
     )
     if not ok:
-        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+        return _refused(message)
 
-    week = _first_days(payload["meal_plan"], days)
+    planned = _plain_days(payload["meal_plan"])
+    result = {
+        "ok": True,
+        "target_calories": payload["target_calories"],
+        "avoided_for": needs,
+        "days": _brief_plan(planned),
+    }
+    if source == PlanSource.PANTRY.value:
+        result["coverage"] = payload["coverage_message"]
+        result["to_buy"] = payload["shopping_list"]
+
+    # A plan with nothing on it is an answer about the pantry, not one to save.
+    pending = None
+    if any(dishes for day in planned for dishes in day["meal_plan"].values()):
+        named = "the whole week" if days == 7 else ", ".join(day["day"] for day in planned)
+        pending = _offer(
+            ctx, pending_changes.SAVE_PLAN, f"Save the suggested plan for {named}", {"days": planned}
+        )
+        result["not_saved_yet"] = "Ask whether to save it."
     return ToolOutcome(
-        result={
-            "ok": True,
-            "saved": False,
-            "target_calories": payload["target_calories"],
-            "avoided_for": needs,
-            "days": _brief_plan(week),
-        },
-        summary=f"Drew up a {len(week)}-day plan",
-        meal_plan={**payload, "meal_plan": week},
+        result=result,
+        summary=f"Drew up a {len(planned)}-day plan",
+        meal_plan={**payload, "meal_plan": planned},
+        pending_change=pending,
+    )
+
+
+def _offer(ctx: ToolContext, kind: str, summary: str, details: dict) -> dict:
+    change = pending_changes.offer(
+        ctx.db, ctx.current_user["user_id"], ctx.turn_id, kind, summary, details
+    )
+    return {"id": change.change_id, "kind": kind, "summary": change.summary}
+
+
+def _own_personal_plan(ctx: ToolContext):
+    """The caller's own plan if it is one the assistant may edit.
+
+    Family plans are filtered for everyone's allergies by the household planner.
+    Nothing here knows about the others, so those are left to their own screen.
+    """
+    plan = plan_choice.own_plan(ctx.db, ctx.current_user["user_id"])
+    if plan is not None and plan.plan_type == FAMILY:
+        raise plan_edits.CannotEdit(
+            "Your saved plan is a family plan. Change it on the Family screen, "
+            "which checks everyone's allergies."
+        )
+    return plan
+
+
+async def offer_food_swap(
+    ctx: ToolContext,
+    day: str,
+    meal: str,
+    food_id: str,
+    new_food_id: str,
+    allergies: Optional[list[str]] = None,
+) -> ToolOutcome:
+    needs = dietary_needs(ctx.db, ctx.current_user["user_id"], allergies)
+    new_food = ctx.db.get(FoodModel, new_food_id)
+    try:
+        own = _own_personal_plan(ctx)
+        plan, days, owner = _plan_in_use(ctx)
+        if plan is None:
+            raise plan_edits.CannotEdit("There is no saved meal plan yet.")
+        if own is None or plan.id != own.id:
+            raise plan_edits.CannotEdit(f"This is {owner}'s plan. Change it on the meal plan screen.")
+        plan_edits.check_swap(new_food, needs)
+        _, old, new = plan_edits.swap(days, day, meal, food_id, new_food)
+    except plan_edits.CannotEdit as reason:
+        return _refused(str(reason))
+
+    summary = f"Swap {old['name']} for {new['name']} ({new['grams']:.0f} g), {day} {meal}"
+    pending = _offer(ctx, pending_changes.SWAP_FOOD, summary, {
+        "day": day, "meal": meal, "food_id": food_id, "new_food_id": new_food_id,
+        "allergies": needs.allergies,
+    })
+    result = {
+        "ok": True,
+        "not_saved_yet": "Ask whether to make this swap.",
+        "old": {"food_name": old["name"], "grams": old["grams"], "kcal": old["total_calories"]},
+        "new": {"food_name": new["name"], "grams": new["grams"], "kcal": new["total_calories"]},
+    }
+    unmet = sorted(set(needs.dietary_restrictions) - set(new_food.dietary_tags or []))
+    if unmet:
+        result["warning"] = f"{new['name']} is not marked as {', '.join(unmet)}. Tell the user."
+    return ToolOutcome(result=result, summary=summary, pending_change=pending)
+
+
+async def apply_pending_change(ctx: ToolContext, change_id: str) -> ToolOutcome:
+    user_id = ctx.current_user["user_id"]
+    change = pending_changes.waiting(ctx.db, user_id)
+    if change is None or change.change_id != change_id:
+        return _refused("That change is no longer on offer. Offer it again.")
+    if change.turn_id == ctx.turn_id:
+        return ToolOutcome(
+            result={"ok": False, "message": "The user has not answered yet. Ask them first."},
+            summary="Waiting for your answer",
+            ok=False,
+        )
+
+    try:
+        plan = _own_personal_plan(ctx)
+        week = []
+        if plan is not None:
+            _, _, payload = _unwrap(
+                meal_plan_controller.get_user_meal_plan(ctx.db, ctx.authorization)
+            )
+            week = _plain_days(payload["meal_plan"])
+
+        # Worked out again from the plan as it is now, which may have been
+        # edited in the app since the offer was made.
+        details = change.details
+        if change.kind == pending_changes.SAVE_PLAN:
+            week = plan_edits.with_days(week, details["days"])
+        else:
+            new_food = ctx.db.get(FoodModel, details["new_food_id"])
+            plan_edits.check_swap(new_food, dietary_needs(ctx.db, user_id, details["allergies"]))
+            week, _, _ = plan_edits.swap(
+                week, details["day"], details["meal"], details["food_id"], new_food
+            )
+    except plan_edits.CannotEdit as reason:
+        return _refused(str(reason))
+
+    done = change.summary
+    if plan is None:
+        response = meal_plan_controller.create_meal_plan(
+            MealPlanCreate(meal_plan=week), ctx.db, ctx.authorization
+        )
+    else:
+        response = meal_plan_controller.update_user_meal_plan(
+            ctx.db, MealPlanUpdate(meal_plan=week), ctx.authorization
+        )
+    ok, message, saved = _unwrap(response)
+    if not ok:
+        return _refused(message)
+
+    pending_changes.withdraw(ctx.db, user_id)
+    result = {"ok": True, "done": done}
+    in_use = plan_choice.active_plan(ctx.db, user_id)
+    if in_use is not None and str(in_use.user_id) != str(user_id):
+        result["note"] = "They currently follow a shared plan. This changed their own plan, not that one."
+    return ToolOutcome(result=result, summary=f"Done: {done}", meal_plan=saved)
+
+
+async def get_shopping_list(ctx: ToolContext, days: int = 7) -> ToolOutcome:
+    if not 1 <= days <= 7:
+        return _refused("A plan covers 1 to 7 days.")
+    plan, week, _ = _plan_in_use(ctx)
+    if plan is None:
+        return _refused("There is no saved meal plan to shop for yet.")
+    wanted = days_from_today(days)
+    planned = [day for day in week if day["day"] in wanted]
+    lines = shopping_list(ctx.db, ctx.current_user["user_id"], planned)
+    return ToolOutcome(
+        result={"for_days": [day["day"] for day in planned], "to_buy": lines},
+        summary=f"Listed {len(lines)} thing(s) to buy" if lines else "Nothing to buy",
     )
 
 
@@ -465,7 +641,7 @@ _TOOL_SPECS: list[dict] = [
     {
         "name": "get_meal_plan",
         "description": (
-            "Read the user's current saved meal plan — every day, every meal, "
+            "Read the meal plan the user follows — every day, every meal, "
             "with portions and macros. Call this before answering anything about "
             "what they are eating this week."
         ),
@@ -480,8 +656,9 @@ _TOOL_SPECS: list[dict] = [
     {
         "name": "suggest_meal_plan",
         "description": (
-            "Draw up a new meal plan using the app's own planner. Returns a "
-            "preview; it is not saved. Never write a plan yourself — the planner "
+            "Draw up a new meal plan using the app's own planner. It is not saved "
+            "until the user agrees; saving replaces only the days it covers. "
+            "Never write a plan yourself — the planner "
             "accounts for the user's metrics, past feedback and what is in the "
             "pantry, and a plan you invent would ignore all three."
         ),
@@ -519,6 +696,14 @@ _TOOL_SPECS: list[dict] = [
                     MedicalDietaryCondition,
                     "Every condition the user has said they have. Empty if none.",
                 ),
+                "source": {
+                    "type": "string",
+                    "enum": [source.value for source in PlanSource],
+                    "description": (
+                        "PANTRY to use only what is at home, which also says what to "
+                        "buy to fill the gaps. LIBRARY otherwise."
+                    ),
+                },
             },
             "required": [
                 "body_goal",
@@ -527,6 +712,7 @@ _TOOL_SPECS: list[dict] = [
                 "allergies",
                 "dietary_restrictions",
                 "medical_conditions",
+                "source",
             ],
             "additionalProperties": False,
         },
@@ -616,6 +802,70 @@ _TOOL_SPECS: list[dict] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "offer_food_swap",
+        "description": (
+            "Prepare to replace one dish in the saved meal plan with another, at "
+            "the same calories. Nothing changes until the user agrees. Get food_id "
+            "from get_meal_plan and new_food_id from search_foods, choosing one "
+            "with is_plannable=true. If the user left the replacement to you, "
+            "suggest one by name."
+        ),
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "day": {"type": "string", "enum": list(WEEK)},
+                "meal": {"type": "string", "enum": list(plan_edits.MEALS)},
+                "food_id": {"type": "string", "description": "The dish to take out."},
+                "new_food_id": {"type": "string", "description": "The dish to put in."},
+                "allergies": _any_of(
+                    FoodAllergy,
+                    "Every allergy the user has mentioned in this conversation. Saved "
+                    "ones are added automatically. Empty if none.",
+                ),
+            },
+            "required": ["day", "meal", "food_id", "new_food_id", "allergies"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "apply_pending_change",
+        "description": (
+            "Carry out the change that is waiting for the user's yes: saving a "
+            "suggested plan, or a food swap. Call this only when their latest "
+            "message agrees to it. The id is in the note about this user."
+        ),
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {"change_id": {"type": "string"}},
+            "required": ["change_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_shopping_list",
+        "description": (
+            "Work out what the user needs to buy to cook their saved meal plan, "
+            "after using what is in the pantry. Call this for 'what should I buy' "
+            "and 'what am I missing'. Never work the list out yourself."
+        ),
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7,
+                    "description": "How many days to shop for, starting today.",
+                }
+            },
+            "required": ["days"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # Groq does not document a `strict` field on the function object, so it is off
@@ -662,6 +912,9 @@ TOOL_DISPATCH: dict[str, ToolFn] = {
     "get_user_metrics": get_user_metrics,
     "get_preparation_instructions": get_preparation_instructions,
     "search_foods": search_foods,
+    "offer_food_swap": offer_food_swap,
+    "apply_pending_change": apply_pending_change,
+    "get_shopping_list": get_shopping_list,
 }
 
 
@@ -674,6 +927,7 @@ TOOL_FEATURES: dict[str, tuple[Feature, bool]] = {
     "add_pantry_items": (Feature.PANTRY, True),
     "remove_pantry_item": (Feature.PANTRY, True),
     "get_preparation_instructions": (Feature.PREPARATION_INSTRUCTIONS, True),
+    "get_shopping_list": (Feature.SHOPPING_LIST, True),
 }
 
 
@@ -733,9 +987,13 @@ async def run_tool(name: str, arguments: dict, ctx: ToolContext) -> ToolOutcome:
         )
     except HTTPException as exc:
         # A controller refusing the request, in words meant to be read.
-        detail = exc.detail.get("message") if isinstance(exc.detail, dict) else exc.detail
-        message = str(detail or "That did not work.")
-        return ToolOutcome(result={"ok": False, "message": message}, summary=message, ok=False)
+        if isinstance(exc.detail, dict):
+            outcome = _refused(str(exc.detail.get("message") or "That did not work."))
+            if exc.detail.get("code") == "feature_locked":
+                outcome.result["locked"] = True
+                outcome.locked_feature = exc.detail.get("feature")
+            return outcome
+        return _refused(str(exc.detail or "That did not work."))
     except Exception as exc:
         logger.exception("Tool %s failed", name)
         return ToolOutcome(

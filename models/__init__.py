@@ -23,6 +23,7 @@ from .blend_log_model import BlendLogModel
 from .blend_notification_log_model import BlendNotificationLogModel
 from .blend_order_model import BlendOrderModel
 from .calorie_model import CalorieModel
+from .chat_model import ChatConversationModel, ChatMessageModel, ChatPendingChangeModel
 from .costing_model import CostingSettingModel, CostItemModel, IngredientCostModel
 from .ai_usage_model import AiUsageModel
 from .delivery_holiday_model import DeliveryHolidayModel
@@ -57,6 +58,9 @@ __all__ = [
     "BlendNotificationLogModel",
     "BlendOrderModel",
     "CalorieModel",
+    "ChatConversationModel",
+    "ChatMessageModel",
+    "ChatPendingChangeModel",
     "DeliveryHolidayModel",
     "FoodFeedbackModel",
     "FoodIngredientModel",

@@ -54,6 +54,7 @@ from models.api_health_model import ApiErrorModel, ApiStatModel  # noqa: E402,F4
 from models.auth_event_model import AuthEventModel  # noqa: E402,F401
 from models.user_activity_day_model import UserActivityDayModel  # noqa: E402,F401
 from models.audit_log_model import AuditLogModel  # noqa: E402,F401
+from models.chat_model import ChatConversationModel, ChatMessageModel, ChatPendingChangeModel  # noqa: E402,F401
 from models.costing_model import CostingSettingModel, CostItemModel, IngredientCostModel  # noqa: E402,F401
 
 config = context.config

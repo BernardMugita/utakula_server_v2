@@ -806,8 +806,12 @@ class MealPlanHelpers:
         seed_parts: Sequence,
         ledger: Optional[PantryLedger] = None,
         standings: Optional[Dict] = None,
+        day_names: Optional[Sequence[str]] = None,
     ) -> Tuple[List[Dict], List[Shortfall]]:
         """The shared loop behind both modes.
+
+        ``day_names`` plans only those days, in that order; a whole week if
+        absent.
 
         Library mode passes no ledger and every slot draws from the whole
         library; pantry mode passes one and the candidate pool shrinks as stock
@@ -845,7 +849,9 @@ class MealPlanHelpers:
 
         rng = seeded_rng(*seed_parts) if seed_parts else Random()
         variety = VarietyTracker()
-        days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        days = day_names or [
+            "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+        ]
 
         meal_plan: List[Dict] = []
         shortfalls: List[Shortfall] = []
@@ -926,7 +932,7 @@ class MealPlanHelpers:
         weekly_total = sum(day["total_calories"] for day in meal_plan)
         logger.info(
             "Generated plan — weekly %.0f kcal, average daily %.0f (target %.0f), %d unfilled slots",
-            weekly_total, weekly_total / 7, daily_calorie_target, len(shortfalls),
+            weekly_total, weekly_total / len(days), daily_calorie_target, len(shortfalls),
         )
 
         return meal_plan, shortfalls
@@ -940,11 +946,12 @@ class MealPlanHelpers:
         weight_kg: Optional[float] = None,
         seed_parts: Sequence = (),
         standings: Optional[Dict] = None,
+        day_names: Optional[Sequence[str]] = None,
     ) -> List[Dict]:
         """Build a week from the whole food library."""
         days, _ = MealPlanHelpers._build_week(
             food_list, daily_calorie_target, body_goal, weight_kg, seed_parts,
-            standings=standings,
+            standings=standings, day_names=day_names,
         )
         return days
 
@@ -1023,6 +1030,7 @@ class MealPlanHelpers:
         weight_kg: Optional[float] = None,
         seed_parts: Sequence = (),
         standings: Optional[Dict] = None,
+        day_names: Optional[Sequence[str]] = None,
     ) -> "PantryPlanResult":
         """Build a week from what the user actually has at home.
 
@@ -1042,7 +1050,7 @@ class MealPlanHelpers:
 
         days, shortfalls = MealPlanHelpers._build_week(
             candidates, daily_calorie_target, body_goal, weight_kg, seed_parts,
-            ledger, standings,
+            ledger, standings, day_names,
         )
 
         return PantryPlanResult(

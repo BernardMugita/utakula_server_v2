@@ -7,13 +7,14 @@ shape test: the tool was declared correctly and did the wrong thing.
 
 import asyncio
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from controllers.helpers import chat_tools
+from controllers.helpers import chat_tools, local_time
 from controllers.helpers.chat_tools import TOOL_DEFINITIONS, ToolContext, run_tool
 from controllers.helpers.feature_access import Access
 from models.athlete_profile_model import AthleteProfileModel
@@ -84,7 +85,8 @@ def save_profile(db, **needs):
 def suggest(call, **overrides):
     return call("suggest_meal_plan", **{
         "body_goal": "MAINTENANCE", "days": 7, "calorie_target": None,
-        "allergies": [], "dietary_restrictions": [], "medical_conditions": [], **overrides,
+        "allergies": [], "dietary_restrictions": [], "medical_conditions": [],
+        "source": "LIBRARY", **overrides,
     })
 
 
@@ -144,7 +146,7 @@ def test_no_plan_when_the_saved_needs_cannot_be_read(call, monkeypatch):
 
 
 def test_a_short_plan_starts_today(call, monkeypatch):
-    monkeypatch.setattr(chat_tools, "_local_weekday", lambda: 5)  # Friday
+    monkeypatch.setattr(local_time, "local_now", lambda: datetime(2026, 12, 25, 18))  # a Friday
     outcome = suggest(call, days=3)
 
     assert [day["day"] for day in outcome.result["days"]] == ["Friday", "Saturday", "Sunday"]
