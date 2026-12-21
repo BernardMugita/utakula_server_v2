@@ -1,7 +1,7 @@
 """Finding what an admin should know about, without them having to look.
 
 ``sweep`` runs every few minutes (main.py) over what the server already records:
-sign-ins, the audit log, payments and assistant usage. Reading the records,
+sign-ins, the audit log, payments, assistant usage and the API's errors. Reading the records,
 rather than raising alerts where things happen, keeps this out of the way of
 signing in and paying.
 
@@ -18,7 +18,7 @@ New alerts are also emailed to ADMIN_ALERT_EMAILS, if set.
 import html
 import logging
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Callable, Dict, List, Optional
@@ -26,10 +26,12 @@ from typing import Callable, Dict, List, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from controllers.helpers.api_health import BUCKET_MINUTES
 from controllers.helpers.auth_events import PASSWORD, AuthEvent, retention_days
 from controllers.helpers.billing import UNDERPAID_PATTERN
 from models.admin_alert_model import AdminAlertModel
 from models.ai_usage_model import AiUsageModel
+from models.api_health_model import ApiErrorModel, ApiStatModel
 from models.audit_log_model import AuditLogModel
 from models.auth_event_model import AuthEventModel
 from models.payment_history_model import PaymentHistoryModel
@@ -60,6 +62,11 @@ NO_ANSWER_AFTER = timedelta(hours=1)
 
 ASSISTANT_WINDOW = timedelta(minutes=30)
 ASSISTANT_FAILURES = 5
+
+API_WINDOW = timedelta(minutes=20)
+# Either many errors overall, or one route that is mostly failing.
+API_ERRORS, API_SHARE = 10, 0.1
+ROUTE_ERRORS, ROUTE_SHARE = 5, 0.5
 
 # How far back single events are looked for, in case the server was down.
 LOOK_BACK = timedelta(days=2)
@@ -329,9 +336,50 @@ def assistant_failing(db: Session, now: datetime) -> List[Finding]:
     )] if run else []
 
 
+# ── The API ──
+
+def api_errors(db: Session, now: datetime) -> List[Finding]:
+    """The server failing: often overall, or nearly always on one route."""
+    since = now - API_WINDOW
+    errors = db.execute(select(
+        ApiErrorModel.method, ApiErrorModel.route, ApiErrorModel.created_at,
+    ).where(ApiErrorModel.created_at >= since)).all()
+    if len(errors) < ROUTE_ERRORS:
+        return []
+    # Counted in stretches of ten minutes, so this can start a little earlier.
+    requests = {
+        (method, route): int(count) for method, route, count in db.execute(
+            select(ApiStatModel.method, ApiStatModel.route, func.sum(ApiStatModel.requests))
+            .where(ApiStatModel.starts_at > since - timedelta(minutes=BUCKET_MINUTES))
+            .group_by(ApiStatModel.method, ApiStatModel.route))
+    }
+    by_route = Counter((e.method, e.route) for e in errors)
+    failing = [
+        name for name, count in by_route.most_common()
+        if count >= ROUTE_ERRORS and count >= ROUTE_SHARE * requests.get(name, 0)
+    ]
+    total = sum(requests.values())
+    widespread = len(errors) >= API_ERRORS and len(errors) >= API_SHARE * total
+    if not failing and not widespread:
+        return []
+
+    def count(first):
+        return select(func.count()).select_from(ApiErrorModel).where(ApiErrorModel.created_at >= first)
+
+    run = _run(db, now, "api_errors", [e.created_at for e in errors], ROUTE_ERRORS, count)
+    if not run:
+        return []
+    worst = ", ".join(f"{method} {route} ({n})" for (method, route), n in by_route.most_common(3))
+    return [Finding(
+        "api_errors", "api_errors", URGENT, "The server is returning errors",
+        f"{len(errors)} of about {max(total, len(errors))} requests failed in 20 minutes. "
+        f"Mostly: {worst}."[:500], **run,
+    )]
+
+
 CHECKS: List[Callable[[Session, datetime], List[Finding]]] = [
     failed_logins, guessed_resets, one_address, role_changes,
-    underpaid, no_answer, payments_failing, assistant_failing,
+    underpaid, no_answer, payments_failing, assistant_failing, api_errors,
 ]
 
 

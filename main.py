@@ -26,7 +26,7 @@ from routes.account_routes import router as account_router
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.triggers.cron import CronTrigger
 from controllers.helpers import audit  # noqa: F401  importing it starts the audit log
-from controllers.helpers import admin_alerts
+from controllers.helpers import admin_alerts, api_health
 from controllers.helpers.auth_events import purge_job, touch
 from controllers.helpers.blend_reminders import blend_reminder_job
 from controllers.helpers.notification_scheduler import TIMEZONE, NotificationScheduler
@@ -120,15 +120,32 @@ async def lifespan(app: FastAPI):
         id="admin_alert_purge",
         replace_existing=True,
     )
+    notification_scheduler.scheduler.add_job(
+        api_health.flush_job,
+        trigger=CronTrigger(second=30, timezone=TIMEZONE),
+        id="api_health",
+        replace_existing=True,
+    )
+    notification_scheduler.scheduler.add_job(
+        api_health.purge_job,
+        trigger=CronTrigger(hour=3, minute=25, timezone=TIMEZONE),
+        id="api_health_purge",
+        replace_existing=True,
+    )
     
     yield
     
     # Shutdown
     notification_scheduler.stop()
+    api_health.flush_job()  # the last minute's counts
     logger.info("❌ Notification scheduler stopped")
     print("Notification scheduler stopped")
 
 app = FastAPI(lifespan=lifespan)
+
+# Requests, errors and slow answers, for the admin site. Added first, so it sits
+# closest to the routes.
+app.add_middleware(api_health.ApiHealthMiddleware)
 
 # Who is calling and from where, for the audit log, sign-in history and last-active times.
 app.add_middleware(RequestContextMiddleware, on_identified=touch)

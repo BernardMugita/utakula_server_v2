@@ -14,6 +14,7 @@ on this one.
 """
 
 from .admin_alert_model import AdminAlertModel
+from .api_health_model import ApiErrorModel, ApiStatModel
 from .alert_model import AlertModel
 from .audit_log_model import AuditLogModel
 from .auth_event_model import AuthEventModel
@@ -46,6 +47,8 @@ from .user_model import UserModel
 
 __all__ = [
     "AdminAlertModel",
+    "ApiErrorModel",
+    "ApiStatModel",
     "AlertModel",
     "AthleteProfileModel",
     "AuditLogModel",

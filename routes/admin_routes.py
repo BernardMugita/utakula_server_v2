@@ -18,6 +18,7 @@ from controllers.admin_alert_controller import AdminAlertController
 from controllers.admin_blend_controller import AdminBlendController
 from controllers.admin_costing_controller import AdminCostingController
 from controllers.admin_food_controller import AdminFoodController
+from controllers.admin_health_controller import AdminHealthController
 from controllers.admin_order_controller import AdminOrderController
 from controllers.admin_revenue_controller import AdminRevenueController
 from controllers.admin_usage_controller import AdminUsageController
@@ -32,6 +33,7 @@ from schemas.admin_schema import (
     AdminUserDetail,
     AdminUserRow,
     AiUsageSummary,
+    ApiHealthSummary,
     AuditPage,
     AuthEventPage,
     BlendCosting,
@@ -70,6 +72,7 @@ costing = AdminCostingController()
 activity = AdminActivityController()
 ai = AdminAiController()
 alerts = AdminAlertController()
+health = AdminHealthController()
 usage = AdminUsageController()
 
 
@@ -187,6 +190,15 @@ def resolve_alert(alert_id: int, db: Session = Depends(get_db_connection),
 @router.delete("/alerts/{alert_id}/resolution", response_model=AdminAlertRow)
 def reopen_alert(alert_id: int, db: Session = Depends(get_db_connection)):
     return alerts.reopen(db, alert_id)
+
+
+# ── API health ──
+
+@router.get("/api-health", response_model=ApiHealthSummary)
+def api_health_summary(period: Literal["day", "week", "month"] = "day",
+                       db: Session = Depends(get_db_connection)):
+    """Requests, errors and slow answers. Counts are saved once a minute."""
+    return health.summary(db, period)
 
 
 # ── Usage ──

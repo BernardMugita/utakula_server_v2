@@ -306,6 +306,48 @@ class AdminAlertCount(BaseModel):
     urgent: int
 
 
+# ── API health ───────────────────────────────────────────────────────────────
+
+class ApiTotals(BaseModel):
+    requests: int = 0
+    errors: int = 0  # the server's fault
+    refused: int = 0  # not signed in, not found, not valid
+    slow: int = 0  # over a second
+    total_ms: int = 0
+    max_ms: int = 0
+
+
+class ApiHealthPoint(ApiTotals):
+    start: UtcDatetime
+    # False before counting began: unknown, not quiet.
+    recorded: bool
+
+
+class ApiRouteRow(ApiTotals):
+    method: str
+    route: str
+
+
+class ApiErrorRow(BaseModel):
+    id: int
+    created_at: UtcDatetime
+    method: str
+    route: str
+    status: int
+    message: Optional[str]
+
+
+class ApiHealthSummary(BaseModel):
+    period: str
+    started_at: UtcDatetime
+    database_ms: float
+    recorded_since: Optional[UtcDatetime]
+    totals: ApiTotals
+    points: List[ApiHealthPoint]
+    routes: List[ApiRouteRow]  # most errors first
+    errors: List[ApiErrorRow]  # latest first
+
+
 # ── AI usage ─────────────────────────────────────────────────────────────────
 
 class AiTotals(BaseModel):
