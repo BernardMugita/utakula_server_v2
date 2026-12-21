@@ -123,6 +123,7 @@ def test_tool_order_is_fixed():
         "offer_food_swap",
         "apply_pending_change",
         "get_shopping_list",
+        "save_dietary_needs",
     ]
 
 

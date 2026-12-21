@@ -25,6 +25,7 @@ from controllers.helpers.shopping_list import shopping_list
 from models.ai_usage_model import AiUsageModel
 from models.athlete_profile_model import AthleteProfileModel
 from models.chat_model import ChatConversationModel, ChatMessageModel, ChatPendingChangeModel
+from models.dietary_profile_model import DietaryProfileModel
 from models.food_ingredient_model import FoodIngredientModel
 from models.household_model import HouseholdMemberModel, HouseholdModel
 from models.meal_plan_model import MealPlanModel
@@ -178,7 +179,7 @@ def test_a_swap_keeps_the_calories_and_changes_one_dish(turn):
 @pytest.mark.parametrize("saved, stated", [(["dairy"], []), ([], ["dairy"])])
 def test_a_swap_to_something_they_are_allergic_to_is_refused(db, turn, saved, stated):  # noqa: F811
     save_week(turn)
-    db.add(AthleteProfileModel(user_id="u1", allergies=saved))
+    db.add(DietaryProfileModel(user_id="u1", allergies=saved))
     db.commit()
     _, outcome = offer_swap(turn, "Yogurt (Plain)", stated)
     assert outcome.ok is False and "dairy" in outcome.summary and outcome.pending_change is None
@@ -186,7 +187,7 @@ def test_a_swap_to_something_they_are_allergic_to_is_refused(db, turn, saved, st
 
 def test_a_swap_off_their_diet_is_flagged(db, turn):  # noqa: F811
     save_week(turn)
-    db.add(AthleteProfileModel(user_id="u1", dietary_restrictions=["vegan"]))
+    db.add(DietaryProfileModel(user_id="u1", dietary_restrictions=["vegan"]))
     db.commit()
     _, outcome = offer_swap(turn, "Beef (Cooked)")
     assert "vegan" in outcome.result["warning"]
@@ -311,7 +312,8 @@ def test_the_shopping_tool_covers_the_days_asked_for(turn):
 
 def test_the_note_has_the_date_and_what_is_saved(db, turn):  # noqa: F811
     assert "Allergies: none saved" in about_user(db, "u1")["content"]
-    db.add(AthleteProfileModel(user_id="u1", body_goal="WEIGHT_LOSS", allergies=["dairy"]))
+    db.add(AthleteProfileModel(user_id="u1", body_goal="WEIGHT_LOSS"))
+    db.add(DietaryProfileModel(user_id="u1", allergies=["dairy"]))
     household = HouseholdModel(owner_id="u1", name="Home")
     household.members = [HouseholdMemberModel(display_name="Secretname", allergies=["eggs"], weight_kg=41.5)]
     db.add(household)
@@ -323,6 +325,8 @@ def test_the_note_has_the_date_and_what_is_saved(db, turn):  # noqa: F811
                      "Household of 1. Allergies among them: eggs", offered.pending_change["id"]):
         assert expected in note
     # Body measurements and relatives' names are not needed, so not sent.
+    # The id is random, so it could hold any two digits.
+    note = note.replace(offered.pending_change["id"], "")
     for private in ("Secretname", "41.5", "2500", "75"):
         assert private not in note
 

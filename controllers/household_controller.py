@@ -13,6 +13,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from controllers.helpers.dietary_needs import saved_needs
 from controllers.helpers.family_energy import (
     EnergyTarget,
     TargetUnavailable,
@@ -85,6 +86,16 @@ def member_target(db: Session, member: HouseholdMemberModel) -> EnergyTarget:
         profile_tdee=profile.calculated_tdee if profile else None,
         profile_weight_kg=profile.weight_kg if profile else None,
     )
+
+
+def member_allergies(db: Session, member: HouseholdMemberModel) -> list[str]:
+    """Theirs as the owner entered them, and any they saved on their own account.
+
+    For choosing food only. What someone saved is not the owner's to see, so it
+    never goes into a response.
+    """
+    saved = saved_needs(db, member.linked_user_id).allergies if member.linked_user_id else []
+    return sorted({*(member.allergies or []), *saved})
 
 
 def household_targets(
@@ -390,14 +401,18 @@ class HouseholdController:
         members = household.members
         foods = foods_loader(db)
         union = lambda field: sorted({v for m in members for v in (getattr(m, field) or [])})
+        allergies = {m.id: member_allergies(db, m) for m in members}
         outcome = MealPlanHelpers.filter_with_diagnostics(
-            union("dietary_restrictions"), union("allergies"), union("medical_conditions"), foods
+            union("dietary_restrictions"),
+            sorted({allergy for theirs in allergies.values() for allergy in theirs}),
+            union("medical_conditions"),
+            foods,
         )
         if not outcome.is_viable:
             alone = [
                 m.display_name for m in members
                 if not MealPlanHelpers.filter_with_diagnostics(
-                    m.dietary_restrictions or [], m.allergies or [], m.medical_conditions or [], foods
+                    m.dietary_restrictions or [], allergies[m.id], m.medical_conditions or [], foods
                 ).is_viable
             ]
             lead = (
@@ -470,7 +485,7 @@ class HouseholdController:
         if original is None:
             return []
         pool = MealPlanHelpers.filter_with_diagnostics(
-            member.dietary_restrictions or [], member.allergies or [],
+            member.dietary_restrictions or [], member_allergies(db, member),
             member.medical_conditions or [], foods_loader(db),
         ).foods
         meal, role = Meal(request.meal), resolve_role(original)

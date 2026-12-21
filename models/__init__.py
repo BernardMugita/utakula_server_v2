@@ -26,6 +26,7 @@ from .calorie_model import CalorieModel
 from .chat_model import ChatConversationModel, ChatMessageModel, ChatPendingChangeModel
 from .costing_model import CostingSettingModel, CostItemModel, IngredientCostModel
 from .ai_usage_model import AiUsageModel
+from .dietary_profile_model import DietaryProfileModel
 from .delivery_holiday_model import DeliveryHolidayModel
 from .food_feedback_model import FoodFeedbackModel
 from .food_ingredient_model import FoodIngredientModel
@@ -62,6 +63,7 @@ __all__ = [
     "ChatMessageModel",
     "ChatPendingChangeModel",
     "DeliveryHolidayModel",
+    "DietaryProfileModel",
     "FoodFeedbackModel",
     "FoodIngredientModel",
     "FoodModel",

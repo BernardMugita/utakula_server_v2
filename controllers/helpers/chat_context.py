@@ -17,6 +17,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from controllers.helpers import pending_changes, plan_choice
+from controllers.helpers.dietary_needs import saved_needs
 from controllers.helpers.local_time import local_now
 from models.athlete_profile_model import AthleteProfileModel
 from models.household_model import HouseholdModel
@@ -53,6 +54,11 @@ Pass every allergy the user has mentioned to suggest_meal_plan and \
 offer_food_swap, and every diet and medical condition to suggest_meal_plan. Its avoided_for says what the plan was filtered for; if the \
 allergies there are empty, say the plan was not checked for any and ask whether \
 they have one.
+
+When the user says they have an allergy the note about them does not list, call \
+save_dietary_needs so it is remembered, and say you saved it. Save a diet or a \
+medical condition only when they ask you to. Never save someone else's. You can \
+add to these but not remove: that is done in their profile, under dietary needs.
 
 ## Acting
 
@@ -126,11 +132,12 @@ def _listed(label: str, values) -> str:
 
 def _facts(db: Session, user_id: str) -> list[str]:
     profile = db.query(AthleteProfileModel).filter(AthleteProfileModel.user_id == user_id).first()
+    needs = saved_needs(db, user_id)
     facts = [
         f"Goal: {profile.body_goal if profile else 'not saved'}",
-        _listed("Allergies", profile.allergies if profile else None),
-        _listed("Diet", profile.dietary_restrictions if profile else None),
-        _listed("Medical conditions", profile.medical_conditions if profile else None),
+        _listed("Allergies", needs.allergies),
+        _listed("Diet", needs.dietary_restrictions),
+        _listed("Medical conditions", needs.medical_conditions),
     ]
 
     # How many and what to avoid. Names and anyone's measurements stay here.

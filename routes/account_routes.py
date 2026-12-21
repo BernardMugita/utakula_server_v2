@@ -18,6 +18,8 @@ from schemas.account_schema import (
     AccountPantry,
     AccountSubscription,
     CancelRequest,
+    DietaryNeedsRead,
+    DietaryNeedsUpdate,
     GoalsUpdate,
     PaymentProgress,
     RenewRequest,
@@ -75,6 +77,22 @@ def goals(db: Session = Depends(get_db_connection), current_user: dict = Depends
 def update_goals(request: GoalsUpdate, db: Session = Depends(get_db_connection),
                  current_user: dict = Depends(get_current_user)):
     return account.update_goals(request, db, current_user)
+
+
+@router.get("/dietary-needs", response_model=DietaryNeedsRead)
+def dietary_needs(db: Session = Depends(get_db_connection), current_user: dict = Depends(get_current_user)):
+    """Allergies, diet and medical conditions. Free for everyone."""
+    return account.dietary_needs(db, current_user)
+
+
+@router.put("/dietary-needs", response_model=DietaryNeedsRead)
+def update_dietary_needs(
+    request: DietaryNeedsUpdate,
+    db: Session = Depends(get_db_connection),
+    current_user: dict = Depends(get_current_user),
+):
+    """Replace the lists sent and leave the others; an empty list clears one."""
+    return account.update_dietary_needs(request, db, current_user)
 
 
 @router.get("/blends", response_model=AccountBlends)

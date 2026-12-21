@@ -3,7 +3,9 @@
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from utils.enums import DietaryRestriction, FoodAllergy, MedicalDietaryCondition
 
 ActivityLevel = Literal[
     "sedentary", "lightly_active", "moderately_active", "very_active", "extra_active"
@@ -126,6 +128,24 @@ class GoalsUpdate(BaseModel):
     body_fat_percentage: Optional[float] = Field(None, ge=3, le=60)
     activity_level: Optional[ActivityLevel] = None
     body_goal: Optional[BodyGoalName] = None
+
+
+# ── Dietary needs ──
+
+class DietaryNeedsRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    allergies: List[str]
+    dietary_restrictions: List[str]
+    medical_conditions: List[str]
+
+
+class DietaryNeedsUpdate(BaseModel):
+    """Each list sent replaces the saved one; one left out is not touched."""
+
+    allergies: Optional[List[FoodAllergy]] = None
+    dietary_restrictions: Optional[List[DietaryRestriction]] = None
+    medical_conditions: Optional[List[MedicalDietaryCondition]] = None
 
 
 # ── Blends ──

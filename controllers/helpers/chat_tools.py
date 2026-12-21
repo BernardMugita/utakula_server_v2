@@ -38,7 +38,7 @@ from controllers.pantry_controller import PantryController
 from controllers.user_metrics_controller import UserMetricsController
 from controllers.helpers.chat_preparation import write_preparation_instructions
 from controllers.helpers import pending_changes, plan_choice, plan_edits
-from controllers.helpers.dietary_needs import dietary_needs
+from controllers.helpers.dietary_needs import FIELDS, dietary_needs, save_needs, saved_needs
 from controllers.helpers.feature_access import Feature, access_for, is_admin, is_allowed, locked_message
 from controllers.helpers.food_search import search_foods as find_foods
 from controllers.helpers.local_time import WEEK, days_from_today
@@ -512,6 +512,37 @@ async def get_user_metrics(ctx: ToolContext) -> ToolOutcome:
     )
 
 
+async def save_dietary_needs(
+    ctx: ToolContext,
+    allergies: Optional[list[str]] = None,
+    dietary_restrictions: Optional[list[str]] = None,
+    medical_conditions: Optional[list[str]] = None,
+) -> ToolOutcome:
+    """Adds only. A misheard sentence must not be able to delete an allergy."""
+    user_id = ctx.current_user["user_id"]
+    # The enums are the check: nothing in the catalogue matches any other word,
+    # so storing one would look like protection and be none.
+    given = {
+        "allergies": [FoodAllergy(value).value for value in allergies or []],
+        "dietary_restrictions": [DietaryRestriction(value).value for value in dietary_restrictions or []],
+        "medical_conditions": [MedicalDietaryCondition(value).value for value in medical_conditions or []],
+    }
+    before = asdict(saved_needs(ctx.db, user_id))
+    new = [value for name in FIELDS for value in given[name] if value not in before[name]]
+    if new:
+        try:
+            save_needs(ctx.db, user_id, add=True, **given)
+            ctx.db.commit()
+        except Exception:
+            ctx.db.rollback()
+            raise
+    named = ", ".join(value.replace("_", " ") for value in new)
+    return ToolOutcome(
+        result={"ok": True, "saved": asdict(saved_needs(ctx.db, user_id))},
+        summary=f"Saved to your dietary needs: {named}" if new else "Already in your dietary needs",
+    )
+
+
 async def get_preparation_instructions(ctx: ToolContext, foods: list[str]) -> ToolOutcome:
     """Write cooking steps for a set of foods.
 
@@ -866,6 +897,30 @@ _TOOL_SPECS: list[dict] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "save_dietary_needs",
+        "description": (
+            "Remember what the user cannot or does not eat, for every plan from "
+            "now on. Call this when they say they have an allergy that is not "
+            "saved yet. Only for the user, never for someone they cook for. It "
+            "adds to what is saved and cannot remove anything."
+        ),
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "allergies": _any_of(FoodAllergy, "Allergies to add. Empty if none."),
+                "dietary_restrictions": _any_of(
+                    DietaryRestriction, "Diets to add, only if they asked. Empty if none."
+                ),
+                "medical_conditions": _any_of(
+                    MedicalDietaryCondition, "Conditions to add, only if they asked. Empty if none."
+                ),
+            },
+            "required": ["allergies", "dietary_restrictions", "medical_conditions"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # Groq does not document a `strict` field on the function object, so it is off
@@ -915,6 +970,7 @@ TOOL_DISPATCH: dict[str, ToolFn] = {
     "offer_food_swap": offer_food_swap,
     "apply_pending_change": apply_pending_change,
     "get_shopping_list": get_shopping_list,
+    "save_dietary_needs": save_dietary_needs,
 }
 
 

@@ -17,7 +17,7 @@ from sqlalchemy.orm import sessionmaker
 from controllers.helpers import chat_tools, local_time
 from controllers.helpers.chat_tools import TOOL_DEFINITIONS, ToolContext, run_tool
 from controllers.helpers.feature_access import Access
-from models.athlete_profile_model import AthleteProfileModel
+from models.dietary_profile_model import DietaryProfileModel
 from models.calorie_model import CalorieModel
 from models.food_feedback_model import FoodFeedbackModel
 from models.food_model import FoodModel
@@ -78,7 +78,7 @@ def call(db, monkeypatch):
 
 
 def save_profile(db, **needs):
-    db.add(AthleteProfileModel(user_id="u1", **needs))
+    db.add(DietaryProfileModel(user_id="u1", **needs))
     db.commit()
 
 

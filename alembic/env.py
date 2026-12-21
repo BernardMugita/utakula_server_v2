@@ -46,6 +46,7 @@ from models.blend_log_model import BlendLogModel  # noqa: E402,F401
 from models.blend_order_model import BlendOrderModel  # noqa: E402,F401
 from models.blend_notification_log_model import BlendNotificationLogModel  # noqa: E402,F401
 from models.delivery_holiday_model import DeliveryHolidayModel  # noqa: E402,F401
+from models.dietary_profile_model import DietaryProfileModel  # noqa: E402,F401
 from models.alert_model import AlertModel  # noqa: E402,F401
 from models.meal_plan_share_model import MealPlanShareModel  # noqa: E402,F401
 from models.household_model import HouseholdModel, HouseholdMemberModel  # noqa: E402,F401

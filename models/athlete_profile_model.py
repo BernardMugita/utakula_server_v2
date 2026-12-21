@@ -6,13 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.models import Base
 
 class AthleteProfileModel(Base):
-    """Athlete-0 training focus, session preferences, and health inputs.
+    """Athlete-0 training focus and session preferences.
 
-    The health fields duplicate what the meal plan dialog collects per
-    request, and that is deliberate for now: a blend is prescribed from the
-    home screen with no dialog in front of it, so the server needs its own
-    copy. Filtering an allergen cannot depend on the client remembering to
-    send it — a forgetful client would otherwise be served groundnuts.
+    Allergies, diet and medical conditions are in ``DietaryProfileModel``, which
+    everyone has access to. The Athlete-0 endpoints still show and save them.
     """
     __tablename__ = 'athlete_profiles'
 
@@ -55,24 +52,6 @@ class AthleteProfileModel(Base):
         default="MAINTENANCE",
         server_default=text("'MAINTENANCE'"),
         comment="BodyGoal name: WEIGHT_LOSS | MUSCLE_GAIN | MAINTENANCE"
-    )
-    allergies: Mapped[list] = mapped_column(
-        JSON,
-        nullable=False,
-        default=list,
-        comment="FoodAllergy values the blend must not contain"
-    )
-    medical_conditions: Mapped[list] = mapped_column(
-        JSON,
-        nullable=False,
-        default=list,
-        comment="MedicalDietaryCondition values gating what may be prescribed"
-    )
-    dietary_restrictions: Mapped[list] = mapped_column(
-        JSON,
-        nullable=False,
-        default=list,
-        comment="DietaryRestriction values driving ingredient swaps"
     )
     # When the athlete usually starts training, Nairobi time. Blend reminders
     # are timed off it; without it none are sent.
